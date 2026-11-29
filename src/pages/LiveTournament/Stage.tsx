@@ -301,9 +301,9 @@ export default function TournamentStage() {
                 <h3>总榜排序</h3>
                 <ol className="tournament-rules__ranking">
                     <li><strong>总积分</strong>高者优先，<strong>至少完成一次有效淘汰</strong>才有名次。零分选手按确认上场时间展示</li>
-                    <li><strong className="tournament-rules__key">单局最高有效淘汰数</strong>多者优先</li>
-                    <li><strong>最快首淘汰</strong>耗时短者优先，同耗时则先达成者优先</li>
-                    <li><strong>确认上场时间</strong>早者优先</li>
+                    <li>同分时，按<strong className="tournament-rules__key">有效采纳轮次内的最快首淘汰</strong>耗时排序，耗时短者优先</li>
+                    <li>首淘汰耗时一致时，<strong>实际先达成</strong>者优先</li>
+                    <li>仍相同时，<strong>确认上场时间</strong>早者优先</li>
                 </ol>
             </section>
             <p className="tournament-rules__note">每局成绩发布后更新总榜、单局淘汰榜和最快首淘汰榜，赛后锁榜。两局<strong>满 12 分</strong>可获「天才板板」称号。</p>
