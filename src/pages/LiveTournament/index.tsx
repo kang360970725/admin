@@ -4,6 +4,7 @@ import { PageContainer } from '@ant-design/pro-components';
 import { history, useAccess } from '@umijs/max';
 import { Avatar, Button, Card, DatePicker, Empty, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, TimePicker, Typography, message } from 'antd';
 import { getGameProjectOptions, getPlayerOptions, operateLiveTournament, publishLiveTournamentScore, saveLiveTournamentScore, settleLiveTournamentTicket } from '@/services/api';
+import { getRequestErrorMessage, wasRequestErrorNotified } from '@/utils/requestError';
 
 const statusLabels: Record<string, string> = {
     UNBOOKED: '待预约',
@@ -72,13 +73,19 @@ export default function LiveTournamentPage() {
         setEventId(current => current ?? list[0]?.id);
     }
 
-    useEffect(() => { void loadEvents().catch(() => message.error('赛事加载失败')); }, []);
+    useEffect(() => { void loadEvents().catch((error) => {
+        if (!wasRequestErrorNotified(error)) message.error(getRequestErrorMessage(error, '赛事加载失败'));
+    }); }, []);
     useEffect(() => {
         let current = true;
         setEntries([]);
         if (dayId) void operateLiveTournament({ action: 'entries', dayId })
             .then(list => { if (current) setEntries(list); })
-            .catch(() => { if (current) message.error('参赛名单加载失败'); });
+            .catch((error) => {
+                if (current && !wasRequestErrorNotified(error)) {
+                    message.error(getRequestErrorMessage(error, '参赛名单加载失败'));
+                }
+            });
         return () => { current = false; };
     }, [dayId]);
     useEffect(() => {
@@ -91,8 +98,10 @@ export default function LiveTournamentPage() {
             if (!current) return;
             setRegistrationRows(result?.list ?? []);
             setRegistrationTotal(Number(result?.total ?? 0));
-        }).catch(() => {
-            if (current) message.error('报名列表加载失败');
+        }).catch((error) => {
+            if (current && !wasRequestErrorNotified(error)) {
+                message.error(getRequestErrorMessage(error, '报名列表加载失败'));
+            }
         }).finally(() => { if (current) setRegistrationLoading(false); });
         return () => { current = false; };
     }, [eventId, section, registrationPage, registrationFilters]);
@@ -100,7 +109,9 @@ export default function LiveTournamentPage() {
     async function run(action: () => Promise<void>) {
         setBusy(true);
         try { await action(); }
-        catch (error: any) { message.error(error?.data?.message || '操作失败，请重试'); }
+        catch (error: any) {
+            if (!wasRequestErrorNotified(error)) message.error(getRequestErrorMessage(error, '操作失败，请重试'));
+        }
         finally { setBusy(false); }
     }
 

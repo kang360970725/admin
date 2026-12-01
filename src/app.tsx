@@ -22,6 +22,17 @@ import { useIsMobile } from '@/utils/useIsMobile';
 import './global.less';
 import { history } from '@umijs/max';
 import { maskPhone } from '@/utils/privacy';
+import { markRequestErrorNotified, normalizeRequestError } from '@/utils/requestError';
+
+// 后端请求错误由全局入口统一提示。限制同时展示数量，避免历史页面的
+// catch 再次提示时形成两个并排错误弹窗。
+message.config({ maxCount: 1 });
+
+function showGlobalRequestError(content: string) {
+    // 页面级 catch 会在当前 Promise 链中先执行。延后一拍展示全局错误，
+    // 可确保旧页面即使仍弹了通用文案，最终保留的也是后端具体 message。
+    window.setTimeout(() => message.error(content), 0);
+}
 
 const { Text } = Typography;
 
@@ -1221,8 +1232,13 @@ export const request: RuntimeConfig['request'] = {
     errorConfig: {
         errorHandler: (error: any) => {
             const status = error?.response?.status;
-            const data = error?.data; // umi-request 常见在这里
+            const data = error?.data ?? error?.response?.data;
             const isPublicMenu = isPublicMenuPath(window.location.pathname);
+
+            // 先统一错误结构，兼容页面读取 error.data.message、
+            // error.response.data.message 或 error.message 的历史写法。
+            normalizeRequestError(error);
+            markRequestErrorNotified(error);
 
             if (status === 401) {
                 if (isPublicMenu) {
@@ -1268,11 +1284,11 @@ export const request: RuntimeConfig['request'] = {
 
 
             if (status && status >= 400) {
-                message.error(data?.message || '请求失败');
+                showGlobalRequestError(normalizeRequestError(error));
                 return;
             }
 
-            message.error('网络错误，请检查网络连接');
+            showGlobalRequestError('网络错误，请检查网络连接');
             console.error('请求错误:', error);
         },
     },
