@@ -33,6 +33,8 @@ const getEnv = (): keyof typeof envConfig => {
 
 const currentEnv = getEnv();
 const config = envConfig[currentEnv];
+const enableWecomSidebarPreview = currentEnv === 'development' &&
+  (process.env.UMI_ENV === 'development' || process.env.NODE_ENV === 'development');
 
 function readManifest(): { version?: string; buildId?: string } {
   try {
@@ -77,6 +79,9 @@ export default defineConfig({
   },
 
   routes: [
+    ...(enableWecomSidebarPreview
+      ? [{ path: '/wecom/member-sidebar', component: '@/pages/WecomMemberSidebar', layout: false }]
+      : []),
     // ===========
     // Auth / Public
     // ===========
