@@ -33,8 +33,10 @@ const getEnv = (): keyof typeof envConfig => {
 
 const currentEnv = getEnv();
 const config = envConfig[currentEnv];
-const enableWecomSidebarPreview = currentEnv === 'development' &&
-  (process.env.UMI_ENV === 'development' || process.env.NODE_ENV === 'development');
+const enableWecomSidebarPreview =
+  currentEnv === 'production' ||
+  (currentEnv === 'development' &&
+    (process.env.UMI_ENV === 'development' || process.env.NODE_ENV === 'development'));
 
 function readManifest(): { version?: string; buildId?: string } {
   try {

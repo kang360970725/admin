@@ -77,7 +77,7 @@ export default function WecomMemberSidebar() {
       <div className="wecom-sidebar__inner">
         <header className="wecom-sidebar__header">
           <h1>会员订单</h1>
-          <span className="wecom-sidebar__preview">本地预览</span>
+          <span className="wecom-sidebar__preview">模拟数据</span>
         </header>
 
         <div className="wecom-sidebar__switch">
