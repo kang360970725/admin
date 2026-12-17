@@ -943,7 +943,7 @@ const WorkbenchPage: React.FC = () => {
                     )}
 
                     <Divider style={{margin: '12px 0'}}/>
-                    <div style={{color: 'rgba(0,0,0,.55)', fontSize: 12, lineHeight: 1.7}}>
+                    <div style={{color: 'var(--bc-muted)', fontSize: 12, lineHeight: 1.7}}>
                         <div>接单前不展示敏感信息。</div>
                         <div>拒单需填写原因，拒单后将自动进入休息中。</div>
                     </div>
@@ -1015,7 +1015,7 @@ const WorkbenchPage: React.FC = () => {
                                 <Descriptions.Item label="预计结单时间" span={isMobile ? 1 : 2}>
                                     <Tag color="geekblue">{extra.estEnd ?? '-'}</Tag>
                                     {!isMobile ? (
-                                        <span style={{marginLeft: 8, color: 'rgba(0,0,0,.45)', fontSize: 12}}>
+                                        <span style={{marginLeft: 8, color: 'var(--bc-muted)', fontSize: 12}}>
                       （按实付/单价估算 + 20 分钟缓冲）
                     </span>
                                     ) : null}
@@ -1038,7 +1038,7 @@ const WorkbenchPage: React.FC = () => {
                     </Space>
 
                     <Divider style={{margin: '12px 0'}}/>
-                    <div style={{color: 'rgba(0,0,0,.55)', fontSize: 12, lineHeight: 1.7}}>
+                    <div style={{color: 'var(--bc-muted)', fontSize: 12, lineHeight: 1.7}}>
                         <div>敏感信息仅接单后可见，禁止截图外传。</div>
                         <div>存单：记录本轮保底进度；结单：触发结算。</div>
                     </div>
@@ -1133,7 +1133,7 @@ const WorkbenchPage: React.FC = () => {
                                 <Input.TextArea rows={4} placeholder="例如：临时有事 / 设备异常 / 正在打单"/>
                             </Form.Item>
                         </Form>
-                        <div style={{marginTop: 8, color: 'rgba(0,0,0,.45)', fontSize: 12}}>
+                        <div style={{marginTop: 8, color: 'var(--bc-muted)', fontSize: 12}}>
                             拒单后将自动切换为“休息中”。
                         </div>
                     </Modal>
@@ -1216,11 +1216,11 @@ const WorkbenchPage: React.FC = () => {
 
                                         return (
                                             <div style={{ marginBottom: 10, lineHeight: 1.9 }}>
-                                                <div style={{ color: 'rgba(0,0,0,.45)' }}>
+                                                <div style={{ color: 'var(--bc-muted)' }}>
                                                     接单时间：<Tag>{startAt.format('YYYY-MM-DD HH:mm')}</Tag>
                                                 </div>
 
-                                                <div style={{ color: 'rgba(0,0,0,.45)' }}>
+                                                <div style={{ color: 'var(--bc-muted)' }}>
                                                     当前时间：<Tag>{nowAt.format('YYYY-MM-DD HH:mm')}</Tag>
                                                 </div>
 
@@ -1239,10 +1239,10 @@ const WorkbenchPage: React.FC = () => {
 
                                                     <Tag color="green">减免后</Tag>
                                                     <span style={{ fontWeight: 800, fontSize: 16 }}>{afterHours}</span> 小时
-                                                    <span style={{ color: 'rgba(0,0,0,.45)', marginLeft: 6 }}>/ {afterMinutes} 分钟</span>
+                                                    <span style={{ color: 'var(--bc-muted)', marginLeft: 6 }}>/ {afterMinutes} 分钟</span>
                                                 </div>
 
-                                                <div style={{ marginTop: 8, fontSize: 12, color: 'rgba(0,0,0,.45)' }}>
+                                                <div style={{ marginTop: 8, fontSize: 12, color: 'var(--bc-muted)' }}>
                                                     规则：0-18分钟不计算；18-45分钟计0.5小时；&gt;45分钟以上计1小时；非全免时最低计时 0.5小时
                                                 </div>
                                             </div>
@@ -1287,7 +1287,7 @@ const WorkbenchPage: React.FC = () => {
 
                                     {finishMode === 'COMPLETE' ? (
                                         <Card size="small" style={{marginBottom: 12}}>
-                                            <div style={{color: 'rgba(0,0,0,.45)', fontSize: 12}}>
+                                            <div style={{color: 'var(--bc-muted)', fontSize: 12}}>
                                                 本轮结单将按剩余保底兜底补齐（后端口径）。当前剩余：
                                             </div>
                                             <div style={{fontSize: 18, fontWeight: 600}}>
@@ -1305,7 +1305,7 @@ const WorkbenchPage: React.FC = () => {
                                     )}
 
                                     {finishMode === 'ARCHIVE' ? (
-                                        <div style={{color: 'rgba(0,0,0,.45)', fontSize: 12, marginTop: -6}}>
+                                        <div style={{color: 'var(--bc-muted)', fontSize: 12, marginTop: -6}}>
                                             系统会按参与者人数均分：当前每人约{' '}
                                             {(Number(watchedTotalProgressWan || 0) / (participantsActive(poolDispatch).length || 1)).toFixed(2)} 万
                                         </div>

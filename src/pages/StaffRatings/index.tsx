@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { PageContainer } from '@ant-design/pro-components';
-import { ProTable } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
 import { Button, Space, Tag, message, Popconfirm, Badge, Tooltip } from 'antd';
 import { useAccess } from 'umi';
 import {

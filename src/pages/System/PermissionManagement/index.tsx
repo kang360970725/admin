@@ -1,3 +1,4 @@
+import { permissionView } from '@/utils/adminNavigation';
 import React, { useState, useEffect } from 'react';
 import { PageContainer } from '@ant-design/pro-components';
 import { Card, Button, Spin, Tree, Modal, Form, Input, Select, Space, message, Tag, Typography } from 'antd';
@@ -9,6 +10,7 @@ const PermissionManagement: React.FC = () => {
     const [form] = Form.useForm();
     const [permissionTree, setPermissionTree] = useState<any[]>([]);
     const [modalVisible, setModalVisible] = useState(false);
+    const [original, setOriginal] = useState(false);
     const [selectedNode, setSelectedNode] = useState<any>(null);
     const [editingNode, setEditingNode] = useState<any>(null);
     const [loading, setLoading] = useState(false);
@@ -93,10 +95,10 @@ const PermissionManagement: React.FC = () => {
         });
     };
 
-    const titleRender = (node: any) => (
-        <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
+    const titleRender = (node: any) => node.virtual ? <strong>{node.name}</strong> : (
+        <div className="bc-permission-row" style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
       <Space size={6}>
-        <span>{node.name}</span>
+        <span>{node.displayName || node.name}</span>
           {String(node?.key || '').startsWith('menu:') ? <Tag color="blue">目录</Tag> : <Tag>{node.type}</Tag>}
           <Typography.Text type="secondary">{node.key}</Typography.Text>
           <Typography.Text type="secondary">模块：{node.module}</Typography.Text>
@@ -129,16 +131,18 @@ const PermissionManagement: React.FC = () => {
             <Card
                 title="权限管理"
                 extra={
+                    <Space wrap><Button onClick={() => setOriginal(!original)}>{original ? "按导航分组" : "查看原始权限树"}</Button>
                     <Button type="primary" onClick={() => handleAdd()}>
                         添加根权限
-                    </Button>
+                    </Button></Space>
                 }
             >
                 <Spin spinning={loading}>
                     <Tree
-                        treeData={permissionTree}
+                        key={String(original)}
+                        treeData={original ? permissionTree : permissionView(permissionTree)}
                         titleRender={titleRender}
-                        defaultExpandAll
+                        defaultExpandAll={false}
                         showLine
                         fieldNames={{
                             title: 'name',

@@ -1,0 +1,95 @@
+// Offline regression check: evaluate only local route configuration and pure view helpers.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const ts = require("typescript");
+const { getMenuData } = require("@ant-design/pro-layout/lib/utils/getMenuData");
+function load(path) {
+  const { outputText } = ts.transpileModule(fs.readFileSync(path, "utf8"), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+      esModuleInterop: true,
+    },
+  });
+  const result = {};
+  new Function("exports", "require", "process", outputText)(
+    result,
+    (id) => (id === "@umijs/max" ? { defineConfig: (x) => x } : require(id)),
+    { env: { NODE_ENV: "production", UMI_ENV: "production" } }
+  );
+  return result;
+}
+const { adminMenu, permissionView } = load("src/utils/adminNavigation.ts");
+const routes = load("config/config.ts").default.routes.filter(
+  (route) => route.layout !== false
+);
+const access = load("src/access.ts").default;
+const leaves = (nodes) =>
+  nodes
+    .flatMap((n) => (n.children?.length ? leaves(n.children) : [n.path]))
+    .filter(Boolean)
+    .sort();
+const { clearMenuItem } = require("@ant-design/pro-layout/lib/utils/utils");
+const before = clearMenuItem(getMenuData(routes).menuData),
+  after = getMenuData(routes, undefined, undefined, adminMenu).menuData;
+assert.deepEqual(leaves(after), leaves(before));
+assert.equal(after.length, 7);
+assert(!leaves(after).some((p) => p.startsWith("/finance/")));
+assert(leaves(after).includes("/wallet/pending-bills"));
+const permissions = [
+  {
+    id: 1,
+    key: "menu:finance",
+    name: "财务管理",
+    children: [
+      { id: 2, key: "finance:offline-fees:page", name: "线下费用" },
+      {
+        id: 3,
+        key: "rental-orders:page",
+        name: "租号订单",
+        children: [{ id: 4, key: "rental-orders:create:button", name: "新增" }],
+      },
+      { id: 5, key: "finance:records:list", name: "财务明细" },
+      { id: 6, key: "custom:page", name: "自定义" },
+    ],
+  },
+];
+const ids = (nodes) =>
+  nodes
+    .flatMap((n) => [
+      ...(n.key.startsWith("menu:") ? [] : [n.id]),
+      ...ids(n.children || []),
+    ])
+    .sort();
+const original = JSON.stringify(permissions);
+const view = permissionView(permissions);
+assert.deepEqual(ids(view), ids(permissions));
+assert.equal(JSON.stringify(permissions), original);
+assert(view.every((n) => n.disableCheckbox));
+for (const [key, off, rent] of [
+  ["finance:records:list", true, true],
+  ["finance:offline-fees:page", true, false],
+  ["finance:equipment-rental-fees:page", false, true],
+  ["wallet:overview:page", false, false],
+]) {
+  const a = access({
+    currentUser: { userType: "FINANCE", permissions: [key] },
+  });
+  assert.equal(a.canViewPendingBills, off || rent);
+  assert.equal(a.canViewFinanceOfflineFees, off);
+  assert.equal(a.canViewFinanceEquipmentRentalFees, rent);
+}
+console.log(
+  "Navigation and permission checks passed:",
+  after.length,
+  "groups,",
+  leaves(after).length,
+  "visible routes."
+);
+assert(leaves(after).includes('/club'));
+for (const [roleName,permissions,allowed] of [
+  ['店长',[],true],['STORE_MANAGER',[],true],['SUPER_ADMIN',[],true],
+  ['ADMIN',['finance:dashboard:view'],false],['ADMIN',['performance:club:view'],true],
+  ['STAFF',[],false]
+]) assert.equal(access({currentUser:{roleName,permissions}}).canViewClub,allowed);
+assert.equal(permissionView([{id:987,name:'经营总览',key:'performance:club:view'}])[0].id,'nav:desk');

@@ -1,6 +1,7 @@
 import * as React from 'react';
 import type { ActionType } from '@ant-design/pro-components';
-import { PageContainer, ProTable } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
+import { PageContainer } from '@ant-design/pro-components';
 import { message, Tag } from 'antd';
 import dayjs from 'dayjs';
 import { getEnumDicts, getWalletTransactions } from '@/services/api';

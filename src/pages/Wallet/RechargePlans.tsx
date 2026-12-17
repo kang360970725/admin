@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { PageContainer, ProFormDigit, ProFormSwitch, ProFormText, ProTable, ModalForm } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
+import { PageContainer, ProFormDigit, ProFormSwitch, ProFormText, ModalForm } from '@ant-design/pro-components';
 import { Button, DatePicker, Form, InputNumber, message, Select, Space, Tag } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';

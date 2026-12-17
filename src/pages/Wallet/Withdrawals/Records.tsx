@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Button, message, Popconfirm, Tag, Space, Typography, Card, Statistic, Row, Col, Table } from 'antd';
 import type { ActionType, ProFormInstance } from '@ant-design/pro-components';
-import { ProTable } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
 import {
     cancelWithdrawal,
     postWithdrawalsList,

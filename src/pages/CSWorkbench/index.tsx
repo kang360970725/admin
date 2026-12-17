@@ -35,7 +35,7 @@ import {
     CopyOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import {history, useModel, useNavigate} from '@umijs/max';
+import {history, useModel, useNavigate, useAccess} from '@umijs/max';
 import {
     assignDispatch,
     createOrder,
@@ -83,6 +83,8 @@ type PlayerManageItem = {
 };
 
 type OrderRow = {
+    isPaid?: boolean;
+    isGifted?: boolean;
     id: number;
     autoSerial?: string;
     status: string;
@@ -134,6 +136,7 @@ const useDebouncedFn = (fn: (...args: any[]) => void, delay = 250) => {
 export default function CSWorkbenchPage() {
     const actionRef = useRef<ActionType>();
     const navigate = useNavigate();
+    const access = useAccess();
     const isMobile = useIsMobile(768);
     const { initialState } = useModel('@@initialState');
     const currentUser: any = initialState?.currentUser;
@@ -869,7 +872,7 @@ export default function CSWorkbenchPage() {
                     </Col>
                     {consumptionSummary?.customerGameId ? (
                         <Col span={24}>
-                            <div style={{ border: '1px solid #f0f0f0', borderRadius: 12, padding: '10px 12px', background: '#fafafa' }}>
+                            <div style={{ border: '1px solid var(--bc-line)', borderRadius: 12, padding: '10px 12px', background: 'var(--bc-soft,#fafafa)' }}>
                                 <Space direction="vertical" size={6} style={{ width: '100%' }}>
                                     <Text strong style={{ wordBreak: 'break-all' }}>
                                         客户游戏ID：{consumptionSummary.customerGameId}
@@ -1002,7 +1005,7 @@ export default function CSWorkbenchPage() {
                                             border: '1px solid #d9d9d9',
                                             borderLeft: 0,
                                             borderRadius: '0 12px 12px 0',
-                                            background: '#fff',
+                                            background: 'var(--bc-surface,#fff)',
                                             lineHeight: '24px',
                                         }}
                                     >
@@ -1068,7 +1071,7 @@ export default function CSWorkbenchPage() {
                                                 ))}
                                             </Space>
                                         ) : (
-                                            <div style={{ color: 'rgba(0,0,0,.45)', fontSize: 12 }}>
+                                            <div style={{ color: 'var(--bc-muted)', fontSize: 12 }}>
                                                 未选择陪玩
                                             </div>
                                         )}
@@ -1409,7 +1412,7 @@ export default function CSWorkbenchPage() {
                                                 ))}
                                             </Space>
                                         ) : (
-                                            <div style={{ color: 'rgba(0,0,0,.45)', fontSize: 12 }}>
+                                            <div style={{ color: 'var(--bc-muted)', fontSize: 12 }}>
                                                 未选择陪玩
                                             </div>
                                         )}
@@ -1500,7 +1503,7 @@ export default function CSWorkbenchPage() {
                         }}
                     />
 
-                    <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>
+                    <div style={{ fontSize: 12, color: 'var(--bc-muted)' }}>
                         已选 {Array.isArray(watchedCreatePlayerIds) ? watchedCreatePlayerIds.length : 0}/{MAX_PLAYERS} 人，点击列表项即可切换。
                     </div>
 
@@ -1528,7 +1531,7 @@ export default function CSWorkbenchPage() {
                                     <Space align="start" size={12} style={{ width: '100%', justifyContent: 'space-between' }}>
                                         <div style={{ minWidth: 0 }}>
                                             <div style={{ fontWeight: 500 }}>{playerMap?.[item.value] || item.label}</div>
-                                            <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>{item.label}</div>
+                                            <div style={{ fontSize: 12, color: 'var(--bc-muted)' }}>{item.label}</div>
                                         </div>
                                         <Checkbox checked={selected} />
                                     </Space>
@@ -1570,7 +1573,7 @@ export default function CSWorkbenchPage() {
                         }}
                     />
 
-                    <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>
+                    <div style={{ fontSize: 12, color: 'var(--bc-muted)' }}>
                         已选 {Array.isArray(watchedDispatchPlayerIds) ? watchedDispatchPlayerIds.length : 0}/{MAX_PLAYERS} 人，点击列表项即可切换。
                     </div>
 
@@ -1598,7 +1601,7 @@ export default function CSWorkbenchPage() {
                                     <Space align="start" size={12} style={{ width: '100%', justifyContent: 'space-between' }}>
                                         <div style={{ minWidth: 0 }}>
                                             <div style={{ fontWeight: 500 }}>{playerMap?.[item.value] || item.label}</div>
-                                            <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>{item.label}</div>
+                                            <div style={{ fontSize: 12, color: 'var(--bc-muted)' }}>{item.label}</div>
                                         </div>
                                         <Checkbox checked={selected} />
                                     </Space>
@@ -1684,7 +1687,7 @@ export default function CSWorkbenchPage() {
                                                 <Space style={{ width: '100%', justifyContent: 'space-between' }} align="start">
                                                     <div>
                                                         <div style={{ fontWeight: 600 }}>{player.name || '未命名'}</div>
-                                                        <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>
+                                                        <div style={{ fontSize: 12, color: 'var(--bc-muted)' }}>
                                                             {player.phone || '-'} · {player.ratingName || '-'}
                                                         </div>
                                                     </div>
@@ -1818,9 +1821,9 @@ export default function CSWorkbenchPage() {
                             void fetchOrders(1);
                         }}
                     />
-                    <FloatButton icon={<ProfileOutlined />} tooltip="订单" onClick={() => history.push('/orders')} />
-                    <FloatButton icon={<WalletOutlined />} tooltip="钱包" onClick={() => history.push('/wallet/overview')} />
-                    <FloatButton icon={<ThunderboltOutlined />} tooltip="工作台" onClick={() => history.push('/workbench')} />
+                    {access.canViewOrdersList && <FloatButton icon={<ProfileOutlined />} tooltip="订单" onClick={() => history.push('/orders')} />}
+                    {access.canViewWalletOverview && <FloatButton icon={<WalletOutlined />} tooltip="钱包" onClick={() => history.push('/wallet/overview')} />}
+                    {access.canViewServiceOnlineBoard && <FloatButton icon={<ThunderboltOutlined />} tooltip="工作台" onClick={() => history.push('/workbench')} />}
                 </FloatButton.Group>
             </PageContainer>
         ) : (

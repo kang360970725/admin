@@ -10,7 +10,8 @@ import {
   type VideoRotation,
 } from '@/utils/videoTranscode';
 import { UploadOutlined } from '@ant-design/icons';
-import { PageContainer, ProTable } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
+import { PageContainer } from '@ant-design/pro-components';
 import {
   Button,
   DatePicker,

@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
-import { ProTable } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
 import {
     adminCreateQuestionnaire,
     adminGetQuestionnaireDetail,
@@ -10,28 +10,8 @@ import {
     QuestionnaireListItem,
     QuestionnaireQuestionType,
 } from '@/services/api';
-import {
-    Button,
-    Card,
-    Col,
-    DatePicker,
-    Divider,
-    Drawer,
-    Empty,
-    Form,
-    Input,
-    Modal,
-    Progress,
-    Row,
-    Select,
-    Space,
-    Switch,
-    Table,
-    Tag,
-    Tabs,
-    Typography,
-    message,
-} from 'antd';
+import { RecordTable as Table } from '@/components/RecordTable';
+import { Button, Card, Col, DatePicker, Divider, Drawer, Empty, Form, Input, Modal, Progress, Row, Select, Space, Switch, Tag, Tabs, Typography, message } from 'antd';
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 
@@ -344,7 +324,7 @@ const QuestionnairesPage: React.FC = () => {
                         {(fields, { add, remove }) => (
                             <>
                                 {fields.map((field, index) => (
-                                    <div key={field.key} style={{ border: '1px solid #f0f0f0', borderRadius: 8, padding: 16, marginBottom: 16 }}>
+                                    <div key={field.key} style={{ border: '1px solid var(--bc-line)', borderRadius: 8, padding: 16, marginBottom: 16 }}>
                                         <Space align="baseline" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
                                             <Text strong>题目 {index + 1}</Text>
                                             {fields.length > 1 ? (
@@ -529,7 +509,7 @@ const QuestionnairesPage: React.FC = () => {
                                                                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                                                                         <Text type="secondary">文本回答 {Number(row.textAnswerCount || 0)} 条</Text>
                                                                         {(Array.isArray(row.textAnswers) ? row.textAnswers : []).slice(0, 10).map((item: any) => (
-                                                                            <div key={item.id} style={{ padding: '8px 12px', background: '#fafafa', borderRadius: 6 }}>
+                                                                            <div key={item.id} style={{ padding: '8px 12px', background: 'var(--bc-soft,#fafafa)', borderRadius: 6 }}>
                                                                                 <div style={{ color: '#666', whiteSpace: 'pre-wrap' }}>{item.textValue || '-'}</div>
                                                                             </div>
                                                                         ))}
@@ -557,7 +537,7 @@ const QuestionnairesPage: React.FC = () => {
                                                                                 </div>
                                                                                 <Progress percent={percent} showInfo={false} strokeColor={getPercentColor(percent)} />
                                                                                 {item.isOther && extras.length ? (
-                                                                                    <div style={{ marginTop: 8, padding: 10, background: '#fafafa', borderRadius: 6 }}>
+                                                                                    <div style={{ marginTop: 8, padding: 10, background: 'var(--bc-soft,#fafafa)', borderRadius: 6 }}>
                                                                                         <Text strong style={{ display: 'block', marginBottom: 6 }}>其他补充</Text>
                                                                                         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                                                                                             {extras.map((ans: any) => (

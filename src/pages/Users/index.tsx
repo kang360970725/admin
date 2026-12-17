@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {PageContainer, ProTable} from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
+import { PageContainer } from '@ant-design/pro-components';
 import {Alert, Badge, Button, Empty, message, Popconfirm, Space, Tag, Tooltip, Card, Statistic, Row, Col, Switch, Modal, Drawer, Descriptions, List, Form, Select, Checkbox, Input, Divider, InputNumber, Tabs, DatePicker, Collapse} from 'antd';
 import {useAccess, useLocation} from 'umi';
 import dayjs from 'dayjs';
@@ -101,7 +102,7 @@ const renderRecentReviews = (record: any) => {
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {rows.slice(0, 3).map((item: any, idx: number) => (
-                <div key={`${record?.id || 'user'}_${item?.orderId || idx}_${idx}`} style={{ padding: '6px 8px', background: '#fafafa', borderRadius: 6 }}>
+                <div key={`${record?.id || 'user'}_${item?.orderId || idx}_${idx}`} style={{ padding: '6px 8px', background: 'var(--bc-soft,#fafafa)', borderRadius: 6 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                         <span style={{ color: '#1677ff', fontSize: 12 }}>
                             {item?.ratingLabel || '评价'} · {Number(item?.score || 0).toFixed(1)} 分
@@ -2614,7 +2615,7 @@ export default function UsersPage() {
                     <img
                         src={memberRechargeReceiptImage}
                         alt="会员储值小票"
-                        style={{ width: '100%', borderRadius: 12, border: '1px solid #f0f0f0' }}
+                        style={{ width: '100%', borderRadius: 12, border: '1px solid var(--bc-line)' }}
                     />
                 ) : (
                     <Descriptions column={1} size="small" bordered>

@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
-import { ProTable } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
 import { Button, Form, Input, message, Modal, Radio, Space, Switch, Tag, Typography } from 'antd';
 import {
   activateAppVersion,

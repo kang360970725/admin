@@ -46,7 +46,7 @@ import {
     ThunderboltOutlined,
     WalletOutlined,
 } from '@ant-design/icons';
-import {history, useModel, useParams} from '@umijs/max';
+import {history, useAccess, useModel, useParams} from '@umijs/max';
 import OrderUpsertModal from './components/OrderForm';
 
 import {
@@ -113,6 +113,7 @@ const OrderDetailPage: React.FC = () => {
     const orderId = Number(params.id);
 
     const isMobile = useIsMobile(768);
+    const access = useAccess();
 
     const [loading, setLoading] = useState(false);
     const [order, setOrder] = useState<any>(null);
@@ -2680,7 +2681,7 @@ const OrderDetailPage: React.FC = () => {
                                 await copyText(staffText);
                             }}
                         >
-                            复制派单话术
+                            复制话术
                         </Button>
                     </Col>
                     ) : null}
@@ -2724,17 +2725,6 @@ const OrderDetailPage: React.FC = () => {
                             </Button>
                         </Col>
                     ) : null}
-
-                    <Col span={12}>
-                        <Button
-                            icon={<ReloadOutlined/>}
-                            block
-                            style={{height: 44, borderRadius: 14}}
-                            onClick={loadDetail}
-                        >
-                            刷新
-                        </Button>
-                    </Col>
 
                     {canConfirmComplete && String(order?.status) === 'COMPLETED_PENDING_CONFIRM' ? (
                         <Col span={12}>
@@ -3598,7 +3588,7 @@ const OrderDetailPage: React.FC = () => {
     );
     // ===== Mobile：更 App 化布局 =====
     const MobileView = (
-        <div style={{padding: 12, paddingBottom: 76, background: '#f5f6f8', maxWidth: 480, minHeight: '100vh'}}>
+        <div style={{paddingBottom: 'calc(76px + env(safe-area-inset-bottom))', maxWidth: 680, margin: '0 auto', minHeight: '100dvh'}}>
             <Space direction="vertical" size={12} style={{width: '100%'}}>
                 {MobileHeader}
 
@@ -3705,8 +3695,8 @@ const OrderDetailPage: React.FC = () => {
                         left: 0,
                         right: 0,
                         bottom: 0,
-                        padding: '10px 12px',
-                        background: 'rgba(255,255,255,0.92)',
+                        padding: '10px 12px calc(10px + env(safe-area-inset-bottom))',
+                        background: 'var(--bc-surface)',
                         backdropFilter: 'blur(10px)',
                         borderTop: '1px solid rgba(0,0,0,0.06)',
                         zIndex: 99,
@@ -3725,15 +3715,15 @@ const OrderDetailPage: React.FC = () => {
                             </Button>
                         </Tooltip> : null}
 
-                        <Button onClick={() => history.push('/orders')} icon={<ProfileOutlined/>}
+                        {access.canViewOrdersList && <Button onClick={() => history.push('/orders')} icon={<ProfileOutlined/>}
                                 style={{borderRadius: 14, height: 44}}>
                             订单
-                        </Button>
+                        </Button>}
 
-                        <Button onClick={() => history.push('/wallet/overview')} icon={<WalletOutlined/>}
+                        {access.canViewWalletOverview && <Button onClick={() => history.push('/wallet/overview')} icon={<WalletOutlined/>}
                                 style={{borderRadius: 14, height: 44}}>
                             钱包
-                        </Button>
+                        </Button>}
                     </Space>
                 </div>
             </Space>
@@ -3944,10 +3934,10 @@ const OrderDetailPage: React.FC = () => {
 
                                 return (
                                     <div style={{ marginBottom: 10, lineHeight: 1.9 }}>
-                                        <div style={{ color: 'rgba(0,0,0,.45)' }}>
+                                        <div style={{ color: 'var(--bc-muted)' }}>
                                             接单时间：<Tag>{startAt.format('YYYY-MM-DD HH:mm')}</Tag>
                                         </div>
-                                        <div style={{ color: 'rgba(0,0,0,.45)' }}>
+                                        <div style={{ color: 'var(--bc-muted)' }}>
                                             当前时间：<Tag>{nowAt.format('YYYY-MM-DD HH:mm')}</Tag>
                                         </div>
                                         <div style={{ marginTop: 6 }}>
@@ -3963,9 +3953,9 @@ const OrderDetailPage: React.FC = () => {
                                             <span style={{ marginLeft: 10 }} />
                                             <Tag color="green">减免后</Tag>
                                             <span style={{ fontWeight: 800, fontSize: 16 }}>{afterHours}</span> 小时
-                                            <span style={{ color: 'rgba(0,0,0,.45)', marginLeft: 6 }}>/ {afterMinutes} 分钟</span>
+                                            <span style={{ color: 'var(--bc-muted)', marginLeft: 6 }}>/ {afterMinutes} 分钟</span>
                                         </div>
-                                        <div style={{ marginTop: 8, fontSize: 12, color: 'rgba(0,0,0,.45)' }}>
+                                        <div style={{ marginTop: 8, fontSize: 12, color: 'var(--bc-muted)' }}>
                                             规则：0-18分钟不计算；18-45分钟计0.5小时；大于45分钟计1小时；非全免时最低计时0.5小时
                                         </div>
                                     </div>
@@ -4005,7 +3995,7 @@ const OrderDetailPage: React.FC = () => {
 
                             {finishMode === 'COMPLETE' ? (
                                 <Card size="small" style={{ marginBottom: 12 }}>
-                                    <div style={{ color: 'rgba(0,0,0,.45)', fontSize: 12 }}>
+                                    <div style={{ color: 'var(--bc-muted)', fontSize: 12 }}>
                                         本轮结单将按剩余保底兜底补齐。当前剩余：
                                     </div>
                                     <div style={{ fontSize: 18, fontWeight: 600 }}>
@@ -4023,7 +4013,7 @@ const OrderDetailPage: React.FC = () => {
                             )}
 
                             {finishMode === 'ARCHIVE' ? (
-                                <div style={{ color: 'rgba(0,0,0,.45)', fontSize: 12, marginTop: -6 }}>
+                                <div style={{ color: 'var(--bc-muted)', fontSize: 12, marginTop: -6 }}>
                                     系统会按参与者人数均分：当前每人约 {(Number(watchedTotalProgressWan || 0) / (participantsActive(currentDispatch).length || 1)).toFixed(2)} 万
                                 </div>
                             ) : null}
@@ -4458,7 +4448,7 @@ const OrderDetailPage: React.FC = () => {
                                 />
                             </div>
                             {renewalGroup ? (
-                                <Card size="small" style={{borderRadius: 12, border: '1px solid #bae0ff', background: '#f0f5ff'}}>
+                                <Card size="small" style={{borderRadius: 12, border: '1px solid #bae0ff', background: 'var(--bc-tint,#f0f5ff)'}}>
                                     <Space direction="vertical" size={8} style={{width: '100%'}}>
                                         <Space wrap>
                                             <Typography.Text strong>分红归因修正</Typography.Text>
@@ -4530,7 +4520,7 @@ const OrderDetailPage: React.FC = () => {
 
                             {isModePlay ? (
                                 <Card size="small"
-                                      style={{borderRadius: 12, background: '#fffbe6', border: '1px solid #ffe58f'}}
+                                      style={{borderRadius: 12, background: 'var(--bc-warn-bg,#fffbe6)', border: '1px solid #ffe58f'}}
                                       bodyStyle={{padding: 12}}>
                                     <Space direction="vertical" size={10} style={{width: '100%'}}>
                                         <Typography.Text strong style={{color: '#d48806'}}>
@@ -4663,7 +4653,7 @@ const OrderDetailPage: React.FC = () => {
 
                             {false ? <div style={{
                                 border: '1px solid #e5e7eb',
-                                background: '#fafafa',
+                                background: 'var(--bc-soft,#fafafa)',
                                 borderRadius: 12,
                                 padding: 12,
                             }}>
@@ -4950,7 +4940,7 @@ const OrderDetailPage: React.FC = () => {
                 <Space direction="vertical" size={12} style={{width: '100%'}}>
 
                     {order?.balanceSettlementMode === 'RESERVE_CAPTURE' && isHourly ? (
-                        <Card size="small" style={{borderRadius: 12, borderColor: '#91caff', background: '#f0f7ff'}}>
+                        <Card size="small" style={{borderRadius: 12, borderColor: '#91caff', background: 'var(--bc-tint,#f0f7ff)'}}>
                             <Space direction="vertical" size={8} style={{width: '100%'}}>
                                 <Typography.Text strong>储值订单最终结算</Typography.Text>
                                 <Typography.Text type="secondary">
@@ -5069,7 +5059,7 @@ const OrderDetailPage: React.FC = () => {
                         return (
                             <div style={{
                                 border: '1px solid #ffe58f',
-                                background: '#fffbe6',
+                                background: 'var(--bc-warn-bg,#fffbe6)',
                                 borderRadius: 12,
                                 padding: 12
                             }}>
@@ -5177,7 +5167,7 @@ const OrderDetailPage: React.FC = () => {
 
                     <div style={{
                         border: '1px solid #e5e7eb',
-                        background: '#fafafa',
+                        background: 'var(--bc-soft,#fafafa)',
                         borderRadius: 12,
                         padding: 12,
                     }}>
@@ -5194,7 +5184,7 @@ const OrderDetailPage: React.FC = () => {
                                     <div style={{
                                         border: '1px solid #91caff',
                                         borderRadius: 10,
-                                        background: '#f0f7ff',
+                                        background: 'var(--bc-tint,#f0f7ff)',
                                         padding: '12px 16px',
                                     }}>
                                         <Space size={[18, 8]} wrap>
@@ -5269,7 +5259,7 @@ const OrderDetailPage: React.FC = () => {
                     <div style={{
                         display: 'none',
                         border: '1px solid #e5e7eb',
-                        background: '#fafafa',
+                        background: 'var(--bc-soft,#fafafa)',
                         borderRadius: 12,
                         padding: 12,
                     }}>
@@ -5511,7 +5501,7 @@ const OrderDetailPage: React.FC = () => {
             >
                 <Row gutter={16}>
                     <Col xs={24} lg={12}>
-                        <div style={{border: '1px solid #eee', borderRadius: 14, padding: 12, background: '#fff'}}>
+                        <div style={{border: '1px solid var(--bc-line)', borderRadius: 14, padding: 12, background: 'var(--bc-surface,#fff)'}}>
                             <Space style={{justifyContent: 'space-between', width: '100%', marginBottom: 10}}>
                                 <Typography.Text strong>客户小票</Typography.Text>
                                 <Button
@@ -5536,22 +5526,22 @@ const OrderDetailPage: React.FC = () => {
                                             height: 'auto',
                                             maxHeight: isMobile ? '52vh' : '58vh',
                                             objectFit: 'contain',
-                                            border: '1px solid #eee',
+                                            border: '1px solid var(--bc-line)',
                                             borderRadius: 14,
-                                            background: '#fff',
+                                            background: 'var(--bc-surface,#fff)',
                                         }}
                                     />
                                 </div>
                             ) : null}
 
-                            <div style={{marginTop: 10, color: 'rgba(0,0,0,.45)', fontSize: 12}}>
+                            <div style={{marginTop: 10, color: 'var(--bc-muted)', fontSize: 12}}>
                                 提示：小票图片请直接长按/右键复制图片即可。
                             </div>
                         </div>
                     </Col>
 
                     <Col xs={24} lg={12}>
-                        <div style={{border: '1px solid #eee', borderRadius: 14, padding: 12, background: '#fff'}}>
+                        <div style={{border: '1px solid var(--bc-line)', borderRadius: 14, padding: 12, background: 'var(--bc-surface,#fff)'}}>
                             <Space style={{justifyContent: 'space-between', width: '100%', marginBottom: 10}}>
                                 <Typography.Text strong>派单话术</Typography.Text>
                                 <Button
@@ -5567,7 +5557,7 @@ const OrderDetailPage: React.FC = () => {
 
                             <Input.TextArea value={receiptTextStaff} readOnly rows={isMobile ? 5 : 8}/>
 
-                            <div style={{marginTop: 10, color: 'rgba(0,0,0,.45)', fontSize: 12}}>
+                            <div style={{marginTop: 10, color: 'var(--bc-muted)', fontSize: 12}}>
                                 提示：建议先复制派单话术发派单群，再复制客户小票发客户。
                             </div>
                         </div>
@@ -5578,11 +5568,11 @@ const OrderDetailPage: React.FC = () => {
             {/* 移动端：右下角更多导航（可选） */}
             {isMobile ? (
                 <FloatButton.Group trigger="click" type="primary" icon={<AppstoreOutlined/>}
-                                   style={{right: 16, bottom: 92}}>
+                                   style={{right: 16, bottom: 'calc(92px + env(safe-area-inset-bottom))'}}>
                     <FloatButton icon={<ReloadOutlined/>} tooltip="刷新" onClick={() => loadDetail()}/>
-                    <FloatButton icon={<ProfileOutlined/>} tooltip="订单列表" onClick={() => history.push('/orders')}/>
-                    <FloatButton icon={<WalletOutlined/>} tooltip="钱包"
-                                 onClick={() => history.push('/wallet/overview')}/>
+                    {access.canViewOrdersList && <FloatButton icon={<ProfileOutlined/>} tooltip="订单列表" onClick={() => history.push('/orders')}/>}
+                    {access.canViewWalletOverview && <FloatButton icon={<WalletOutlined/>} tooltip="钱包"
+                                 onClick={() => history.push('/wallet/overview')}/>}
                     {canUseReceipt ? <FloatButton icon={<FileImageOutlined/>} tooltip={showPaymentCodeInsteadOfReceipt ? '生成付款码' : '订单小票'} onClick={() => showPaymentCodeInsteadOfReceipt ? void openPaymentCode() : openReceipt('customer')}/> : null}
                 </FloatButton.Group>
             ) : null}

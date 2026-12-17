@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>蓝猫 · 运营总览设计预览</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f4f6fa;
+      color: #172740;
+      font: 14px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC",
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    button {
+      font: inherit;
+      font-weight: 500;
+      color: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: 9px;
+    }
+    button:focus-visible {
+      outline: 3px solid #85bcff;
+    }
+    button:hover {
+      filter: brightness(0.93);
+    }
+    svg {
+      vertical-align: middle;
+    }
+    aside {
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: 204px;
+      background: #12223e;
+      color: #b4c1d8;
+      padding: 30px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    aside button {
+      justify-content: start;
+      padding: 13px 17px;
+      gap: 13px;
+    }
+    aside button:hover {
+      background: #263858;
+    }
+    aside button.active {
+      background: #305fea;
+      color: white;
+    }
+    aside small {
+      margin: 30px 17px 7px;
+      color: #98a9c6;
+      font-size: 11px;
+      letter-spacing: 2px;
+    }
+    .brand {
+      display: flex;
+      gap: 11px;
+      align-items: center;
+      color: white;
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: 1px;
+      margin: 0 10px 15px;
+    }
+    .avatar {
+      background: #d7e9ff;
+      color: #1d51ac;
+      border-radius: 50%;
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      font-weight: bold;
+    }
+    .foot {
+      margin-top: auto;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      padding: 20px 10px 0;
+      border-top: 1px solid #ffffff20;
+    }
+    .foot b {
+      color: white;
+    }
+    .foot span,
+    small {
+      display: block;
+      font-size: 12px;
+      color: #70809a;
+    }
+    .foot span {
+      color: #abbcd6;
+    }
+    main {
+      margin-left: 204px;
+      padding: 28px clamp(20px, 3vw, 54px) 55px;
+      max-width: 1720px;
+    }
+    header,
+    .between,
+    .group,
+    .legend,
+    .line,
+    .title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header,
+    .between,
+    .line,
+    .title {
+      justify-content: space-between;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 27px;
+      letter-spacing: -0.6px;
+    }
+    h2 {
+      font-size: 17px;
+    }
+    header p {
+      color: #65738c;
+      margin-top: 4px;
+      font-size: 13px;
+    }
+    .btn,
+    .primary {
+      padding: 10px 16px;
+      background: white;
+      border: 1px solid #dce2ec;
+    }
+    .primary {
+      background: #295bea;
+      color: white;
+      border-color: transparent;
+    }
+    .bar {
+      margin: 22px 0 16px;
+    }
+    .tabs {
+      background: #e7ebf3;
+      border-radius: 10px;
+      display: inline-flex;
+      gap: 3px;
+      padding: 4px;
+    }
+    .tabs button {
+      padding: 6px 20px;
+      color: #566580;
+      font-size: 13px;
+      border-radius: 7px;
+    }
+    .tabs .active {
+      color: #1e4ecf;
+      background: white;
+      box-shadow: 0 1px 4px #20345919;
+      font-weight: 600;
+    }
+    .hint {
+      display: flex;
+      gap: 7px;
+      color: #576b87;
+      font-size: 13px;
+      align-items: center;
+    }
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--c, #3170ef);
+      flex: none;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(330px, 1fr);
+      gap: 18px;
+    }
+    section {
+      background: white;
+      border-radius: 17px;
+      border: 1px solid #e4e9f1;
+      padding: 22px 24px;
+      min-width: 0;
+      box-shadow: 0 2px 4px #13294503;
+    }
+    .summary {
+      grid-column: 1/-1;
+      display: grid;
+      grid-template-columns: 1.28fr repeat(3, 1fr);
+      padding: 0;
+      align-items: center;
+      overflow: hidden;
+    }
+    .metric {
+      padding: 20px 22px;
+      min-width: 0;
+    }
+    .metric + .metric:not(:nth-child(2)) {
+      border-left: 1px solid #e6ebf4;
+    }
+    .metric label {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: #53647e;
+      font-size: 13px;
+    }
+    .metric strong {
+      display: block;
+      font-size: clamp(20px, 2.02vw, 35px);
+      letter-spacing: -0.7px;
+      margin: 10px 0 6px;
+      white-space: nowrap;
+    }
+    .metric small {
+      font-size: 12px;
+    }
+    .hero {
+      color: white;
+      background: linear-gradient(115deg, #204cd0, #386cf1);
+      padding: 27px;
+      position: relative;
+      isolation: isolate;
+    }
+    .hero label,
+    .hero small {
+      color: #e1ebff;
+    }
+    .hero strong {
+      font-size: clamp(23px, 2.25vw, 40px);
+    }
+    .hero > svg {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      z-index: -1;
+      width: 75%;
+    }
+    .positive {
+      color: #00866f;
+    }
+    .title {
+      margin-bottom: 18px;
+    }
+    .link {
+      color: #285ad8;
+      font-size: 13px;
+    }
+    .legend {
+      gap: 18px;
+      font-size: 12px;
+      color: #576983;
+    }
+    .legend span {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .plot {
+      position: relative;
+      margin-top: 8px;
+    }
+    .plot > svg {
+      display: block;
+      width: 100%;
+      overflow: visible;
+    }
+    .tip {
+      position: absolute;
+      pointer-events: none;
+      background: #172740;
+      color: white;
+      padding: 10px 15px;
+      border-radius: 10px;
+      box-shadow: 0 6px 24px #00183826;
+      top: 8px;
+      font-size: 12px;
+      display: none;
+      z-index: 3;
+    }
+    .mix {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      margin: 24px 0;
+    }
+    .ring {
+      width: 131px;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+    .ring > div {
+      width: 73%;
+      height: 73%;
+      background: white;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+    }
+    .ring b {
+      font-size: 22px;
+    }
+    .mixlist {
+      flex: 1;
+    }
+    .mixlist p {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      padding: 6px 0;
+    }
+    .mixlist b {
+      margin-left: auto;
+    }
+    .mixline {
+      padding-top: 16px;
+      border-top: 1px solid #e9edf4;
+    }
+    .mixline b {
+      font-size: 19px;
+    }
+    .line {
+      padding: 13px 0;
+      border-top: 1px solid #ebeff5;
+      font-size: 13px;
+    }
+    .line .group {
+      min-width: 0;
+    }
+    .line small {
+      margin-top: 3px;
+    }
+    .symbol {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      background: #edf3ff;
+      color: #305ad2;
+      border-radius: 11px;
+      flex: none;
+    }
+    .warn {
+      color: #b54d1e;
+      background: #fff2e7;
+    }
+    .flag {
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+    .issues {
+      padding: 14px;
+      background: #f4f7fc;
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+    .issues b {
+      font-size: 23px;
+    }
+    .issues .between {
+      margin-bottom: 6px;
+    }
+    .track {
+      height: 7px;
+      border-radius: 5px;
+      background: #ffc771;
+      overflow: hidden;
+      margin: 9px 0;
+    }
+    .track i {
+      display: block;
+      background: #149784;
+      height: 100%;
+    }
+    dialog {
+      border: 0;
+      border-radius: 18px;
+      color: inherit;
+      padding: 25px;
+      width: min(440px, 94vw);
+    }
+    dialog::backdrop {
+      background: #07193560;
+      backdrop-filter: blur(3px);
+    }
+    dialog p {
+      margin: 12px 0;
+      color: #52617a;
+    }
+    .mobile {
+      display: none;
+    }
+    footer {
+      margin-top: 18px;
+      color: #70809a;
+      font-size: 12px;
+    }
+    #details {
+      white-space: pre-line;
+    }
+    @media (max-width: 1250px) {
+      aside {
+        width: 160px;
+        padding-inline: 10px;
+      }
+      .brand {
+        font-size: 16px;
+        margin-inline: 4px;
+      }
+      main {
+        margin-left: 160px;
+        padding-inline: 22px;
+      }
+      .grid {
+        gap: 14px;
+        grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr);
+      }
+      .metric {
+        padding: 20px 14px;
+      }
+      .metric small {
+        font-size: 11px;
+      }
+      section {
+        padding: 18px;
+      }
+      .ring {
+        width: 112px;
+      }
+      .mix {
+        gap: 13px;
+      }
+    }
+    @media (max-width: 1030px) {
+      aside {
+        display: none;
+      }
+      main {
+        margin: 0;
+      }
+      .metric strong {
+        font-size: 21px;
+      }
+      .grid {
+        grid-template-columns: minmax(0, 1.4fr) minmax(305px, 1fr);
+      }
+    }
+    @media (max-width: 800px) {
+      .grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .summary {
+        grid-template-columns: 1fr 1fr;
+      }
+      .metric {
+        padding: 15px;
+      }
+      .metric strong,
+      .hero strong {
+        font-size: clamp(18px, 5.25vw, 26px);
+        margin: 5px 0;
+      }
+      .metric:nth-child(3) {
+        border-left: none !important;
+      }
+      .metric:nth-child(n + 3) {
+        border-top: 1px solid #e5eaf3;
+      }
+      .metric label {
+        gap: 5px;
+        font-size: 12px;
+      }
+      .metric small {
+        font-size: 11px;
+      }
+      .hero {
+        border-radius: 14px;
+      }
+      .summary {
+        align-items: stretch;
+      }
+      .ring {
+        width: 130px;
+      }
+      .mix {
+        justify-content: center;
+        gap: 24px;
+      }
+      .mixlist {
+        max-width: 260px;
+      }
+      main {
+        padding: 20px 14px 92px;
+      }
+      header h1 {
+        font-size: 23px;
+      }
+      header p {
+        font-size: 12px;
+      }
+      .desktop {
+        display: none;
+      }
+      .mobile {
+        display: flex;
+      }
+      .bar {
+        margin: 18px 0 13px;
+      }
+      .tabs button {
+        padding: 6px 13px;
+      }
+      .hint {
+        font-size: 11px;
+      }
+      .hint svg {
+        display: none;
+      }
+      .title {
+        margin-bottom: 12px;
+      }
+      section {
+        padding: 16px;
+        border-radius: 15px;
+      }
+      .legend {
+        font-size: 11px;
+        gap: 10px;
+      }
+      .grid {
+        gap: 12px;
+      }
+      .grid > .alerts {
+        grid-row: 3;
+      }
+      .mobile.nav {
+        position: fixed;
+        inset: auto 0 0;
+        background: #fffffffa;
+        border-top: 1px solid #e3e8f3;
+        justify-content: space-around;
+        padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+        z-index: 5;
+      }
+      .nav button {
+        font-size: 11px;
+        gap: 3px;
+        flex-direction: column;
+        color: #63718a;
+      }
+      .nav button:first-child {
+        color: #2d5fe3;
+      }
+      .primary {
+        padding: 9px 13px;
+      }
+      .line {
+        gap: 6px;
+      }
+      .line .group {
+        gap: 8px;
+      }
+      .flag {
+        padding: 3px 6px;
+        font-size: 11px;
+      }
+      .metric label svg {
+        width: 15px;
+      }
+      .mix {
+        gap: 14px;
+      }
+      .ring {
+        width: 115px;
+      }
+    }
+    @media (max-width: 370px) {
+      .metric {
+        padding: 11px 9px;
+      }
+      .metric strong {
+        font-size: 17px;
+      }
+      .hint {
+        font-size: 10px;
+      }
+      .tabs button {
+        padding: 5px 10px;
+      }
+      .symbol {
+        display: none;
+      }
+      .ring {
+        width: 97px;
+      }
+    }
+  </style>
+  <aside>
+    <div class="brand">
+      <svg width="35" height="35" viewBox="0 0 38 38">
+        <rect width="38" height="38" rx="12" fill="#376df5" />
+        <path
+          fill="white"
+          d="M7 10Q7 7 10 9L15 13Q19 12 23 13L28 9Q31 7 31 10V21C31 34 7 34 7 21Z"
+        />
+        <path
+          stroke="#285ae0"
+          stroke-width="2.6"
+          stroke-linecap="round"
+          d="M14 19v2m10-2v2"
+        /></svg
+      >蓝猫运营
+    </div>
+    <small>经营管理</small
+    ><button class="active" data-icon="home" onclick="scrollTo(0,0)">
+      运营总览</button
+    ><button data-icon="cash" onclick="openPanel('flow')">收支流水</button
+    ><button data-icon="book" onclick="openPanel('expense')">支出记账</button
+    ><button data-icon="check" onclick="openPanel('check')">收钱吧对账</button
+    ><small>数据中心</small
+    ><button data-icon="chart" onclick="openPanel('report')">资金月报</button>
+    <div class="foot">
+      <div class="avatar">财</div>
+      <div><b>财务管理</b><span>蓝猫俱乐部</span></div>
+    </div>
+  </aside>
+  <main>
+    <header>
+      <div>
+        <h1>运营总览</h1>
+        <p>
+          2026 年 12 月 17 日 · 周四　<span class="desktop"
+            >北京时间 18:30　</span
+          >示例数据
+        </p>
+      </div>
+      <div class="group">
+        <button
+          class="btn desktop"
+          data-icon="upload"
+          onclick="openPanel('check')"
+        >
+          导入账单</button
+        ><button
+          class="primary"
+          data-icon="plus"
+          onclick="openPanel('expense')"
+        >
+          记一笔
+        </button>
+      </div>
+    </header>
+    <div class="between bar">
+      <div class="tabs" id="tabs"></div>
+      <button
+        class="hint"
+        data-icon="calendar"
+        id="period"
+        onclick="openPanel('report')"
+      ></button>
+    </div>
+    <div class="grid">
+      <section class="summary" id="summary"></section>
+      <section>
+        <div class="title">
+          <h2>收支走势</h2>
+          <div class="legend">
+            <span><i class="dot"></i>收入</span
+            ><span><i class="dot" style="--c: #ee9452"></i>总流出</span>
+          </div>
+        </div>
+        <div class="plot" id="plot"></div>
+      </section>
+      <section>
+        <div class="title">
+          <h2>支出构成</h2>
+          <button class="link" onclick="openPanel('flow')">查看明细 →</button>
+        </div>
+        <div id="mix"></div>
+      </section>
+      <section>
+        <div class="title">
+          <h2>最近流水</h2>
+          <button class="link" onclick="openPanel('flow')">全部流水 →</button>
+        </div>
+        <div id="recent"></div>
+      </section>
+      <section class="alerts">
+        <div class="title">
+          <h2>收钱吧对账</h2>
+          <button class="link" onclick="openPanel('check')">去核查 →</button>
+        </div>
+        <div id="issues"></div>
+      </section>
+    </div>
+    <footer>
+      设计预览 ·
+      所有金额单位为元。总流出含服务者出款、其他支出和退款。演示操作不会修改正式账目。
+    </footer>
+  </main>
+  <nav class="mobile nav">
+    <button data-icon="home" onclick="scrollTo(0,0)">总览</button
+    ><button data-icon="cash" onclick="openPanel('flow')">流水</button
+    ><button data-icon="check" onclick="openPanel('check')">对账</button
+    ><button data-icon="chart" onclick="openPanel('report')">月报</button>
+  </nav>
+  <dialog id="panel">
+    <div class="between">
+      <h2 id="heading"></h2>
+      <button class="btn" onclick="panel.close()">关闭</button>
+    </div>
+    <div id="details"></div>
+    <small>交互预览 · 示例数据</small>
+  </dialog>
+  <script>
+    const $ = (s) => document.getElementById(s),
+      paths = {
+        home: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+        cash: "M3 7h17l-4-4 M21 17H4l4 4",
+        book: "M5 3h14v18l-3-2-4 2-4-2-3 2z M9 8h6 M9 12h5",
+        check: "M5 4h14v16H5z M8 12l3 3 5-6",
+        chart: "M4 4v16h16 M9 15v-4 M14 15V6 M19 15V9",
+        plus: "M12 4v16 M4 12h16",
+        upload: "M12 16V3m-5 5 5-5 5 5 M4 15v5h16v-5",
+        calendar: "M3 5h18v16H3z M7 3v4m10-4v4M3 10h18",
+        in: "M19 5 5 19 M5 7v12h12",
+        out: "M5 19 19 5 M7 5h12v12",
+        wallet: "M3 6h18v14H3zM3 6l14-3v3 M21 11h-6v4h6",
+      };
+    const icon = (n) =>
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+      paths[n] +
+      '"/></svg>';
+    document
+      .querySelectorAll("[data-icon]")
+      .forEach((b) => b.insertAdjacentHTML("afterbegin", icon(b.dataset.icon)));
+    const fmt = (n) =>
+        n.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }),
+      data = [
+        [
+          "今日",
+          "12.17",
+          [1840, 530, 2700, 1450, 3950, 2100, 3350, 2880, 2640, 3610],
+          [820, 230, 1090, 610, 1740, 1320, 2040, 980, 1600, 2250],
+          1960,
+          450,
+          182,
+          3,
+        ],
+        [
+          "本周",
+          "12.14 — 12.17",
+          [18460, 26140, 20380, 25050],
+          [10250, 15500, 12400, 12680],
+          6490,
+          1390,
+          636,
+          6,
+        ],
+        [
+          "本月",
+          "12.01 — 12.17",
+          [
+            14300, 22800, 17900, 29600, 21400, 24900, 13600, 19800, 31800,
+            26900, 20500, 29700, 16500, 18460, 26140, 20380, 25050,
+          ],
+          [
+            7200, 12200, 9450, 16900, 11280, 14320, 8300, 11600, 14900, 11200,
+            10340, 17100, 9200, 10250, 15500, 12400, 12680,
+          ],
+          31960,
+          6890,
+          2793,
+          12,
+        ],
+      ];
+    const sum = (a) => a.reduce((x, y) => x + y, 0),
+      balance = 186420.58;
+    let current = 2;
+    const recent = [
+      ["订单收款", "18:26 · 收钱吧在线支付", 398],
+      ["服务者出款", "18:12 · 钱包提现", -1260],
+      ["会员充值", "17:54 · 微信支付", 1000],
+      ["办公采购", "16:30 · 设备配件", -328],
+    ];
+    const line = (a, b, c) =>
+      '<div class="line"><div class="group"><span class="symbol ' +
+      (c < 0 ? "warn" : "") +
+      '">' +
+      icon(c > 0 ? "in" : "out") +
+      "</span><div><b>" +
+      a +
+      "</b><small>" +
+      b +
+      '</small></div></div><b class="' +
+      (c > 0 ? "positive" : "") +
+      '">' +
+      (c > 0 ? "+" : "−") +
+      fmt(Math.abs(c)) +
+      "</b></div>";
+    function render(i) {
+      current = i;
+      const [name, range, ins, outs, other, refund, count, issues] = data[i],
+        income = sum(ins),
+        out = sum(outs),
+        net = income - out,
+        staff = out - other - refund;
+      $("tabs").innerHTML = data
+        .map(
+          (d, k) =>
+            '<button class="' +
+            (i === k ? "active" : "") +
+            '" onclick="render(' +
+            k +
+            ')">' +
+            d[0] +
+            "</button>"
+        )
+        .join("");
+      $("period").innerHTML = icon("calendar") + "2026." + range;
+      $("summary").innerHTML = [
+        ["项目余款", balance, "期初 ¥" + fmt(balance - net), "wallet"],
+        [name + "收入", income, "订单收款与会员充值", "in"],
+        [name + "总流出", out, "含退款 ¥" + fmt(refund), "out"],
+        [
+          name + "净流入",
+          net,
+          "净流入率 " + ((net / income) * 100).toFixed(1) + "%",
+          "chart",
+        ],
+      ]
+        .map(
+          ([title, v, desc, n], k) =>
+            '<div class="metric ' +
+            (!k ? "hero" : "") +
+            '"><label>' +
+            icon(n) +
+            title +
+            '</label><strong class="' +
+            (k === 3 ? "positive" : "") +
+            '">' +
+            (k === 3 ? "+" : "¥ ") +
+            fmt(v) +
+            "</strong><small>" +
+            desc +
+            "</small>" +
+            (!k
+              ? '<svg viewBox="0 0 240 110"><path fill="#ffffff0e" d="M0 110Q80 104 130 45T240 30V110"/><path fill="none" stroke="#ffffff24" d="M0 110Q80 104 130 45T240 30 M45 110Q110 104 165 52T260 30"/></svg>'
+              : "") +
+            "</div>"
+        )
+        .join("");
+      const a = (staff / out) * 100,
+        b = ((staff + other) / out) * 100;
+      $("mix").innerHTML =
+        '<div class="mix"><div class="ring" style="background:conic-gradient(#3066ed 0 ' +
+        a +
+        "%,#32b6a1 " +
+        a +
+        "% " +
+        b +
+        "%,#f4ac61 " +
+        b +
+        '%)"><div><b>' +
+        a.toFixed(1) +
+        '%</b><small>服务者占比</small></div></div><div class="mixlist">' +
+        ["服务者", "其他支出", "退款"]
+          .map(
+            (t, k) =>
+              '<p><i class="dot" style="--c:' +
+              ["#3066ed", "#32b6a1", "#f4ac61"][k] +
+              '"></i>' +
+              t +
+              "<b>" +
+              fmt([staff, other, refund][k]) +
+              "</b></p>"
+          )
+          .join("") +
+        '</div></div><div class="between mixline">总流出<b>¥ ' +
+        fmt(out) +
+        "</b></div>";
+      $("recent").innerHTML = recent.map((r) => line(...r)).join("");
+      $("issues").innerHTML =
+        '<div class="issues"><div class="between">已匹配 ' +
+        (count - issues) +
+        " / " +
+        count +
+        " 笔<b>" +
+        ((1 - issues / count) * 100).toFixed(1) +
+        '%</b></div><div class="track"><i style="width:' +
+        (1 - issues / count) * 100 +
+        '%"></i></div><small>待核查 ' +
+        issues +
+        " 笔 · 按交易逐笔核对</small></div>" +
+        ["金额不符", "仅账单有", "待确认"]
+          .map(
+            (v, k) =>
+              '<div class="line"><span>' +
+              v +
+              '</span><button class="flag warn" onclick="openPanel(\'check\')">' +
+              issues / 3 +
+              " 笔 ›</button></div>"
+          )
+          .join("");
+      draw();
+    }
+    function draw() {
+      const box = $("plot"),
+        w = box.clientWidth,
+        h = w < 480 ? 196 : 226,
+        x0 = 44,
+        x1 = w - 14,
+        y0 = 15,
+        y1 = h - 28,
+        [, , a, b] = data[current],
+        max = Math.ceil(Math.max(...a) / 4000) * 4000,
+        step = (x1 - x0) / (a.length - 1),
+        x = (i) => x0 + i * step,
+        y = (v) => y1 - ((y1 - y0) * v) / max;
+      const tick = (k) =>
+        current === 0
+          ? String(k * 2).padStart(2, "0") + ":00"
+          : "12/" + (current === 1 ? 14 + k : 1 + k);
+      let s =
+        '<svg viewBox="0 0 ' +
+        w +
+        " " +
+        h +
+        '"><defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#346bf7" stop-opacity=".19"/><stop offset="1" stop-color="#346bf7" stop-opacity="0"/></linearGradient></defs>';
+      for (let k = 0; k <= 4; k++) {
+        let v = (max * k) / 4;
+        s +=
+          '<path stroke="#dfe6f0" stroke-dasharray="3 4" d="M44 ' +
+          y(v) +
+          "H" +
+          x1 +
+          '"/><text x="35" y="' +
+          (y(v) + 4) +
+          '" text-anchor="end" font-size="11" fill="#718099">' +
+          v.toLocaleString() +
+          "</text>";
+      }
+      for (const arr of [a, b]) {
+        const d = arr
+            .map((v, k) => (k ? "L" : "M") + x(k) + " " + y(v))
+            .join(" "),
+          color = arr === a ? "#3066ed" : "#ed9458";
+        if (arr === a)
+          s +=
+            '<path fill="url(#fade)" d="' +
+            d +
+            " L" +
+            x1 +
+            " " +
+            y1 +
+            'H44Z"/>';
+        s +=
+          '<path fill="none" stroke="' +
+          color +
+          '" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" d="' +
+          d +
+          '"/>';
+        arr.forEach((v, k) => {
+          if (k === arr.length - 1 || arr.length <= 4)
+            s +=
+              '<circle cx="' +
+              x(k) +
+              '" cy="' +
+              y(v) +
+              '" r="4" fill="' +
+              color +
+              '" stroke="white" stroke-width="2"/>';
+        });
+      }
+      a.forEach((v, k) => {
+        if (
+          k % (current === 2 ? (w < 480 ? 4 : 2) : current === 0 ? 3 : 1) ===
+          0
+        )
+          s +=
+            '<text x="' +
+            x(k) +
+            '" y="' +
+            (h - 5) +
+            '" fill="#718099" text-anchor="middle" font-size="11">' +
+            tick(k) +
+            "</text>";
+      });
+      box.innerHTML =
+        s +
+        '<path id="guide" stroke="#9aabc6" stroke-dasharray="4 3"/></svg><div class="tip" id="tip"></div>';
+      box.onpointermove = box.onclick = (e) => {
+        let k = Math.min(
+          a.length - 1,
+          Math.max(
+            0,
+            Math.round(
+              (e.clientX - box.getBoundingClientRect().left - x0) / step
+            )
+          )
+        );
+        $("guide").setAttribute("d", "M" + x(k) + " 10V" + y1);
+        $("tip").innerHTML =
+          tick(k) + "<br>收入　" + fmt(a[k]) + "<br>流出　" + fmt(b[k]);
+        $("tip").style.cssText =
+          "display:block;left:" +
+          Math.max(0, Math.min(w - 150, x(k) + 8)) +
+          "px";
+      };
+      box.onpointerleave = () => {
+        $("tip").style.display = "none";
+        $("guide").setAttribute("d", "");
+      };
+    }
+    function openPanel(key) {
+      const [n, , a, b, o, r, c, u] = data[current];
+      const m = {
+        flow: ["收支流水", recent.map((v) => line(...v)).join("")],
+        expense: [
+          "记一笔支出",
+          "<p>客户端快捷记账预览</p><p>¥ 328.00<br>办公采购 · 设备配件<br>2026 年 12 月 17 日</p><p>保存后余款 ¥ " +
+            fmt(balance - 328) +
+            "</p>",
+        ],
+        report: [
+          "12 月资金月报",
+          "<p>期初余款　¥ " +
+            fmt(balance - sum(data[2][2]) + sum(data[2][3])) +
+            "<br>累计收入　¥ " +
+            fmt(sum(data[2][2])) +
+            "<br>总流出　　¥ " +
+            fmt(sum(data[2][3])) +
+            "<br>期末余款　¥ " +
+            fmt(balance) +
+            "</p>",
+        ],
+        check: [
+          n + "对账 · " + u + " 笔待核查",
+          "<p>示例 · 金额不符</p><p>收钱吧单号　SQB20261217028<br>账单收款　¥ 298.00<br>系统收款　¥ 198.00<br>收款差额　+100.00</p><p>下一步　核对订单原始凭证与补收流水。</p>",
+        ],
+      };
+      $("heading").textContent = m[key][0];
+      $("details").innerHTML = m[key][1];
+      $("panel").showModal();
+    }
+    render(2);
+    window.onresize = draw;
+  </script>
+</html>

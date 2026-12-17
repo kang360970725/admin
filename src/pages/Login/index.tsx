@@ -4,6 +4,7 @@ import {LoginForm, ProFormText} from '@ant-design/pro-components';
 import {Alert, Checkbox, Form, message, Modal, Typography} from 'antd';
 import {useModel, useNavigate} from 'umi';
 import {login} from '@/services/api';
+import {ADMIN_LOGIN_FORBIDDEN_MESSAGE, canAccessAdminPortal} from '@/utils/adminAccess';
 
 const {Text} = Typography;
 const REMEMBER_LOGIN_KEY = 'bc_login_remember_credentials';
@@ -209,6 +210,14 @@ export default function LoginPage() {
                 const text = response?.message || '登录失败：未返回 token';
                 setFormError(text);
                 message.error(text);
+                return;
+            }
+
+            if (!canAccessAdminPortal(response?.user)) {
+                localStorage.removeItem('token');
+                localStorage.removeItem('currentUser');
+                setFormError(ADMIN_LOGIN_FORBIDDEN_MESSAGE);
+                message.error(ADMIN_LOGIN_FORBIDDEN_MESSAGE);
                 return;
             }
 

@@ -126,6 +126,7 @@ export default defineConfig({
     // Desktop routes (ProLayout)
     // ===========
     // ✅ 新增欢迎页：登录后的默认入口
+    { path: '/club', name: '经营总览', component: '@/pages/Dashboard/Club', access: 'canViewClub' },
     { path: '/welcome', name: '欢迎页', component: '@/pages/Welcome', icon: 'smile' },
 
     // {
@@ -232,8 +233,12 @@ export default defineConfig({
     {
       path: '/finance',
       name: '财务管理',
+      hideInMenu: true, // 重构期间仅隐藏导航，保留原有路由和权限。
       icon: 'PieChartOutlined',
       routes: [
+        { path: '/finance/operations', name: '运营看板', component: '@/pages/Finance/Operations', access: 'canViewFinanceDashboard' },
+        { path: '/finance/sqb', name: '收钱吧逐笔对账', component: '@/pages/Finance/Operations/Statement', access: 'canReconcileSqb' },
+        { path: '/finance/expenses', name: '支出记账', component: '@/pages/Finance/Operations/Expenses', access: 'canViewExpenses' },
         {
           path: '/finance/dashboard',
           name: '财务看板',
@@ -334,6 +339,7 @@ export default defineConfig({
       routes: [
         { path: '/wallet', redirect: '/wallet/overview' },
         { path: '/wallet/overview', name: '账户概览', component: '@/pages/Wallet/Overview', access: 'canViewWalletOverview' },
+        { path: '/wallet/pending-bills', name: '待结账单', component: '@/pages/Wallet/PendingBills', access: 'canViewPendingBills' },
         { path: '/wallet/transactions', name: '流水明细', component: '@/pages/Wallet/Transactions', access: 'canViewWalletTransactions' },
         { path: '/wallet/deposit-reconciliation', name: '保证金对账', component: '@/pages/Wallet/DepositReconciliation', access: 'canViewWalletDepositReconciliation' },
         { path: '/wallet/replay-preview', name: '单用户预核算', component: '@/pages/Wallet/ReplayPreview', access: 'canViewWalletReplayPreview' },

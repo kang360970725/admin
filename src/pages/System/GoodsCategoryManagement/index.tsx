@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { PageContainer } from '@ant-design/pro-components';
-import { Button, Card, Form, Input, InputNumber, message, Modal, Select, Space, Table, Tag, Upload } from 'antd';
+import { RecordTable as Table } from '@/components/RecordTable';
+import { Button, Card, Form, Input, InputNumber, message, Modal, Select, Space, Tag, Upload } from 'antd';
 import { Typography } from 'antd';
 import { getGoodsCategoryTree, upsertGoodsCategoryTree } from '@/services/api';
 import { UploadOutlined } from '@ant-design/icons';
@@ -172,7 +173,7 @@ const GoodsCategoryManagementPage: React.FC = () => {
           <img
             src={v}
             alt="cover"
-            style={{ width: 56, height: 36, objectFit: 'cover', borderRadius: 4, border: '1px solid #f0f0f0' }}
+            style={{ width: 56, height: 36, objectFit: 'cover', borderRadius: 4, border: '1px solid var(--bc-line)' }}
           />
         ) : (
           <Text type="secondary">-</Text>
@@ -255,7 +256,7 @@ const GoodsCategoryManagementPage: React.FC = () => {
                 <img
                   src={String(form.getFieldValue('coverImage'))}
                   alt="category-cover"
-                  style={{ width: 180, height: 100, objectFit: 'cover', borderRadius: 6, border: '1px solid #f0f0f0' }}
+                  style={{ width: 180, height: 100, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--bc-line)' }}
                 />
               ) : null}
             </Space>

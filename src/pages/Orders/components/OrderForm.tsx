@@ -1806,7 +1806,7 @@ export default function OrderUpsertModal(props: {
                     )}
 
                     {memberDiscountActive ? <Col {...fullColProps} className="flow-member">
-                        <div style={{ marginTop: -4, marginBottom: 8, padding: '8px 12px', borderRadius: 8, background: '#fff7e6', color: '#ad6800' }}>
+                        <div style={{ marginTop: -4, marginBottom: 8, padding: '8px 12px', borderRadius: 8, background: 'var(--bc-warn-bg,#fff7e6)', color: '#ad6800' }}>
                             {memberOrderContextLoading ? '正在计算会员折扣…' : `${memberOrderContext?.memberDiscount?.levelCode || '会员'} 折扣已应用：减免 ¥${memberDiscountAmount.toFixed(2)}，应收、实收和结算金额由系统计算并锁定。`}
                         </div>
                     </Col> : null}
@@ -1842,7 +1842,7 @@ export default function OrderUpsertModal(props: {
                                             border: '1px solid #d9d9d9',
                                             borderLeft: 0,
                                             borderRadius: '0 10px 10px 0',
-                                            background: '#fff',
+                                            background: 'var(--bc-surface,#fff)',
                                             lineHeight: '24px',
                                         }}
                                     >
@@ -1860,7 +1860,7 @@ export default function OrderUpsertModal(props: {
                                         marginBottom: 6,
                                         padding: '7px 10px',
                                         borderRadius: 8,
-                                        background: '#f0f5ff',
+                                        background: 'var(--bc-tint,#f0f5ff)',
                                         border: '1px solid #d6e4ff',
                                         color: '#1d39c4',
                                     }}>
@@ -1911,7 +1911,7 @@ export default function OrderUpsertModal(props: {
                                 marginTop: -4,
                                 padding: '10px 12px',
                                 borderRadius: 10,
-                                background: '#f8fafc',
+                                background: 'var(--bc-soft,#f8fafc)',
                                 border: '1px solid #e2e8f0',
                                 color: '#475569',
                                 fontSize: 12,
@@ -1975,7 +1975,7 @@ export default function OrderUpsertModal(props: {
                                                     ))}
                                                 </Space>
                                             ) : (
-                                                <div style={{ color: 'rgba(0,0,0,.45)', fontSize: 12 }}>
+                                                <div style={{ color: 'var(--bc-muted)', fontSize: 12 }}>
                                                     未选择陪玩
                                                 </div>
                                             )}
@@ -2322,7 +2322,7 @@ export default function OrderUpsertModal(props: {
                             }}
                         />
 
-                        <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>
+                        <div style={{ fontSize: 12, color: 'var(--bc-muted)' }}>
                             已选 {Array.isArray(watchedPlayerIds) ? watchedPlayerIds.length : 0}/{MAX_PLAYERS} 人，点击列表项即可切换。
                         </div>
 
@@ -2354,7 +2354,7 @@ export default function OrderUpsertModal(props: {
                                         <Space align="start" size={12} style={{ width: '100%', justifyContent: 'space-between' }}>
                                             <div style={{ minWidth: 0 }}>
                                                 <div style={{ fontWeight: 500 }}>{playerMap?.[item.value] || item.label}</div>
-                                                <div style={{ fontSize: 12, color: 'rgba(0,0,0,.45)' }}>
+                                                <div style={{ fontSize: 12, color: 'var(--bc-muted)' }}>
                                                     {item.label}
                                                 </div>
                                             </div>

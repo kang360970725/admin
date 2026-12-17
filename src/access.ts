@@ -134,6 +134,7 @@ export default function access(initialState: { currentUser?: any } | undefined) 
     canViewOwnStaffCard: userType === 'STAFF',
 
     // 订单/结算
+    canViewClub: canViewStoreDashboard || has('performance:club:view'),
     canViewStoreDashboard,
     canViewOrderManagement: canViewStoreDashboard || has('orders:list:page') || has('service:feedback:page') || has('orders:complaints:page') || canManageOrderArchiveInstructions,
     canViewLiveTournament: isSuperAdmin || has('live-tournament:view') || has('live-tournament:operate') ||
@@ -169,8 +170,12 @@ export default function access(initialState: { currentUser?: any } | undefined) 
     // ✅ 业绩数据看板
     canViewPerformanceDashboard: has('performance:dashboard:view'),
     // ✅ 财务核账
-    canViewFinanceDashboard: has('finance:dashboard:view'), //财务看板
+    canViewExpenses: isSuperAdmin || has('finance:expense:apply') || has('finance:expense:manage'),
+    canReconcileSqb: isSuperAdmin || has('finance:dashboard:view') || has('finance:expense:manage'),
+    canManageExpenses: isSuperAdmin || has('finance:expense:manage'),
+    canViewFinanceDashboard: isSuperAdmin || has('finance:dashboard:view'), //财务看板
     canViewFinanceReconcile: hasFinanceRecords, //财务明细
+    canViewPendingBills: hasFinanceRecords || has('finance:offline-fees:page') || has('finance:equipment-rental-fees:page'),
     canViewFinanceOfflineFees: has('finance:offline-fees:page') || hasFinanceRecords,
     canViewFinanceEquipmentRentalFees: has('finance:equipment-rental-fees:page') || hasFinanceRecords,
 

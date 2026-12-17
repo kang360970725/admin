@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { PageContainer, ProTable } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
+import { PageContainer } from '@ant-design/pro-components';
 import type { ActionType } from '@ant-design/pro-components';
 import { useModel } from '@umijs/max';
 import { Button, Card, Form, Input, InputNumber, Modal, QRCode, Select, Space, Switch, Tabs, message } from 'antd';

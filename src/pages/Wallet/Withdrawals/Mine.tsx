@@ -1,14 +1,8 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Alert, Button, Divider, Form, List, message, Space, Tag, Tooltip, Typography, Upload} from 'antd';
 import type {ActionType} from '@ant-design/pro-components';
-import {
-    ModalForm,
-    ProFormDependency,
-    ProFormDigit,
-    ProFormRadio,
-    ProFormTextArea,
-    ProTable,
-} from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
+import { ModalForm, ProFormDependency, ProFormDigit, ProFormRadio, ProFormTextArea } from '@ant-design/pro-components';
 import {useModel} from '@umijs/max';
 import {UploadOutlined} from '@ant-design/icons';
 import {
@@ -620,7 +614,7 @@ const WithdrawalMine: React.FC<Props> = (props) => {
                                             style={{
                                                 borderRadius: 12,
                                                 border: 'none',
-                                                background: '#F6FFED',
+                                                background: 'var(--bc-ok-bg,#F6FFED)',
                                                 padding: '10px 12px',
                                             }}
                                         />

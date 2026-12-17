@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, Button, Card, Descriptions, Empty, InputNumber, Modal, Space, Table, Tag, Typography, message } from 'antd';
+import { RecordTable as Table } from '@/components/RecordTable';
+import { Alert, Button, Card, Descriptions, Empty, InputNumber, Modal, Space, Tag, Typography, message } from 'antd';
 import { PageContainer } from '@ant-design/pro-components';
 import {
   clearMiniappWechatBindingForTest,

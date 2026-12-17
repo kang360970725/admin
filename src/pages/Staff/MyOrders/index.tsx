@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useModel, useNavigate } from '@umijs/max';
-import { PageContainer, ProTable, type ProColumns } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
+import { PageContainer, type ProColumns } from '@ant-design/pro-components';
 import { Alert, Button, Space, Tag } from 'antd';
 import { getEnumDicts, getMyDispatches } from '@/services/api';
 import { pickStatusColor, pickStatusText, DISPATCH_STATUS_META } from '@/constants/status';

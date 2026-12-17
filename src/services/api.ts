@@ -573,7 +573,7 @@ export async function deleteStaffRating(id: number) {
 
 // === 权限管理 API ===
 export async function getPermissionTree() {
-    return request(`${API_BASE}/permissions/tree`, {
+    return request(`${API_BASE}/permissions/tree/view`, {
         method: 'GET',
     });
 }
@@ -1691,7 +1691,6 @@ export interface FinanceReconciliationDetailRow {
     dispatcherUserType: string;
     orderSource: string;
     orderSourceLabel: string;
-    dispatcherLabel?: string;
     channel?: string;
     channelLabel?: string;
     reconciliationType?: 'OFFLINE' | 'ONLINE' | 'RECHARGE' | 'OTHER';
@@ -4078,3 +4077,27 @@ export function getStoreDashboard(date: string) {
         data: { date },
     });
 }
+
+export const financePost = <T = unknown>(path: 'operations' | 'expenses/list' | 'expenses/create' | 'expenses/void' | 'operations/daily' | 'sqb/list' | 'sqb/review' | 'sqb/import', data: object) =>
+    request<T>(`${API_BASE}/finance/${path}`, { method: 'POST', data });
+
+export type ClubPeriod = 'day' | 'week' | 'month';
+export type ClubRank = { name: string; count: number };
+type ClubTotals = { orders: number; completed: number; paid: number; refunded: number; revisited: number; trend: number[] };
+export type ClubReport = {
+    period: ClubPeriod; now: string; start: string; previousStart: string; previousEnd: string;
+    current: ClubTotals; previous: ClubTotals;
+    live: { idle: number; working: number; resting: number; waiting: number; accepting: number; pending: number };
+    types: ClubRank[]; games: ClubRank[]; sources: ClubRank[];
+    products: (ClubRank & { id: number; category: string; paid: number; completed: number })[];
+    team: { staff: ClubRank[]; dispatch: ClubRank[]; people: number; rounds: number; minutes: number | null };
+    members?: number;
+    reviews?: { count: number; average: number | null; good: number };
+    complaints?: { created: number; pending: number };
+    funds?: null | {
+        income: number; staff: number; refund: number; net: number | null; other: number | null;
+        closing: number | null; configured: boolean; check: null | { missing: number; different: number };
+    };
+};
+export const getClubReport = (period: ClubPeriod) =>
+    request<ClubReport>(`${API_BASE}/dashboard/club`, { params: { period } });

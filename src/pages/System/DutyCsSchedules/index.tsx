@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import dayjs, { Dayjs } from 'dayjs';
 import { Button, DatePicker, Form, Input, message, Modal, Popconfirm, Select, Switch, Tag, TimePicker } from 'antd';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
-import { ProTable } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
 import {
   adminDeleteDutyCsLeave,
   adminDeleteDutyCsSchedule,

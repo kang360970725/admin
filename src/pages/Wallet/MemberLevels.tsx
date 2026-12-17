@@ -1,13 +1,6 @@
 import React, { useRef, useState } from 'react';
-import {
-    ModalForm,
-    ProFormDigit,
-    ProFormSwitch,
-    ProFormText,
-    ProFormTextArea,
-    ProTable,
-    PageContainer,
-} from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
+import { ModalForm, ProFormDigit, ProFormSwitch, ProFormText, ProFormTextArea, PageContainer } from '@ant-design/pro-components';
 import { Button, message, Popconfirm, Space, Tag } from 'antd';
 import {
     createMemberLevelConfig,

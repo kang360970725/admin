@@ -1,0 +1,208 @@
+.funds {
+  max-width: 1280px;
+  margin: 0 auto;
+  color: var(--bc-muted,#52657a);
+  line-height: 1.65;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  h1,
+  h2,
+  h3,
+  b {
+    margin: 0;
+    color: var(--bc-text,#142b45);
+    font-weight: 600;
+  }
+  h1 {
+    font-size: 25px;
+  }
+  h2 {
+    font-size: 18px;
+  }
+  h3 {
+    font-size: 15px;
+  }
+  header,
+  .pair,
+  .balance {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  > header {
+    margin-bottom: 20px;
+  }
+  section {
+    background: var(--bc-surface,#fff);
+    border: 1px solid var(--bc-line,#e2e9f1);
+    border-radius: 15px;
+    padding: 20px 24px;
+    margin-bottom: 16px;
+    min-width: 0;
+  }
+  .balance {
+    background: #13345a;
+    color: #d0e2fa;
+    border: 0;
+    padding: 24px;
+    font-size: 13px;
+  }
+  strong {
+    display: block;
+    font-size: clamp(25px, 3vw, 36px);
+    color: white;
+    line-height: 1.4;
+  }
+  .periods,
+  .summary {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pair {
+    padding-top: 10px;
+  }
+  .net {
+    border-top: 1px solid #e5edf4;
+    margin-top: 14px;
+    font-weight: 600;
+    font-size: 16px;
+  }
+  .income b,
+  b.income {
+    color: #087961;
+  }
+  .out {
+    color: #b74b21;
+  }
+  .summary {
+    background: #f4f7fb;
+    border-radius: 10px;
+    padding: 16px;
+    margin: 18px 0 22px;
+    grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  }
+  .summary b,
+  small {
+    display: block;
+  }
+  .flow,
+  article {
+    border-top: 1px solid #e8edf3;
+    padding: 14px 0;
+    margin-top: 8px;
+  }
+  .flow {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 115px 115px 1fr auto;
+    gap: 8px;
+  }
+  article h3,
+  article > .ant-space {
+    margin-top: 10px;
+  }
+  .ant-pagination {
+    margin-top: 16px;
+  }
+  @media (max-width: 980px) {
+    .periods {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+    section {
+      padding: 16px;
+    }
+    .pair {
+      display: inline-flex;
+      width: 50%;
+      vertical-align: top;
+      flex-direction: column;
+      align-items: start;
+      gap: 0;
+    }
+    .net {
+      display: flex;
+      width: 100%;
+      flex-direction: row;
+    }
+  }
+  @media (max-width: 640px) {
+    .flow {
+      grid-template-columns: 1fr auto;
+      gap: 4px;
+      font-size: 13px;
+    }
+    .flow > b {
+      align-self: start;
+      font-size: 15px;
+    }
+    .summary {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      padding: 12px;
+    }
+    .balance {
+      padding: 18px;
+    }
+  }
+}
+.funds .expense-mix {
+  margin-bottom: 24px;
+  > div {
+    display: grid;
+    grid-template-columns: minmax(60px, 16%) minmax(30px, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    margin-top: 10px;
+  }
+  progress {
+    width: 100%;
+    height: 10px;
+    accent-color: #3478cc;
+  }
+}
+.funds .sqb {
+  margin: 24px 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e4ebf4;
+  .check {
+    display: grid;
+    grid-template-columns: 1.25fr repeat(3, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-top: 1px solid #ebeff5;
+    > span {
+      font-size: 12px;
+    }
+    span b {
+      display: block;
+      font-size: 15px;
+    }
+  }
+  @media (max-width: 680px) {
+    .check {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .check > b {
+      grid-column: span 2;
+    }
+    .check button {
+      grid-area: 1/3;
+      justify-self: end;
+    }
+    .check span b {
+      font-size: 14px;
+    }
+    .ant-segmented {
+      max-width: 100%;
+      overflow: auto;
+    }
+    .ant-segmented-item-label {
+      padding-inline: 6px;
+    }
+  }
+}

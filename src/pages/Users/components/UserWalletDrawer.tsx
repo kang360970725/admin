@@ -13,7 +13,7 @@ import {
     Input,
     Select,
 } from 'antd';
-import { ProTable } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
 import dayjs from 'dayjs';
 import {
     getEnumDicts,

@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>蓝猫 · 资金日报 | 总览提案 02</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #30232f;
+      background: #f6f4ee;
+      font: 14px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC",
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    button {
+      font: inherit;
+      color: inherit;
+      border: 0;
+      background: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0;
+      cursor: pointer;
+      border-radius: 8px;
+    }
+    button:hover {
+      opacity: 0.76;
+    }
+    button:focus-visible {
+      outline: 3px solid #a7789a;
+      outline-offset: 2px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h2 {
+      font-size: 18px;
+      letter-spacing: 0.2px;
+    }
+    small {
+      font-size: 12px;
+      color: #796e72;
+    }
+    b {
+      font-weight: 600;
+    }
+    header {
+      border-bottom: 1px solid #ddd8cc;
+      background: #fffef9;
+    }
+    header > div,
+    main {
+      width: min(1380px, 92%);
+      margin: auto;
+    }
+    .row,
+    .items,
+    .top,
+    .moneyline,
+    .entry,
+    .links {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .row,
+    .top,
+    .moneyline,
+    .entry {
+      justify-content: space-between;
+    }
+    header .row {
+      height: 72px;
+    }
+    .brand {
+      font-size: 20px;
+      font-weight: 750;
+      letter-spacing: 1px;
+      gap: 10px;
+    }
+    .links {
+      height: 100%;
+      gap: 32px;
+      margin-left: 5vw;
+      margin-right: auto;
+      color: #6a6266;
+    }
+    .links button {
+      height: 100%;
+      border-radius: 0;
+      border-bottom: 3px solid transparent;
+      padding-top: 3px;
+    }
+    .links button:first-child {
+      color: #38233d;
+      font-weight: bold;
+      border-color: #4a2c4b;
+    }
+    .demo {
+      font-size: 12px;
+      background: #f3f0e9;
+      padding: 4px 10px;
+      border-radius: 6px;
+      color: #756755;
+    }
+    .user {
+      border-radius: 50%;
+      background: #efe5ef;
+      color: #613d66;
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      font-weight: bold;
+    }
+    .top {
+      margin: 28px 0 20px;
+    }
+    .top h1 {
+      font-size: 27px;
+      letter-spacing: -0.8px;
+    }
+    .top small {
+      display: block;
+      margin-top: 3px;
+    }
+    .tab {
+      padding: 4px;
+      background: #e9e6dd;
+      border-radius: 10px;
+      display: flex;
+    }
+    .tab button {
+      padding: 6px 20px;
+      color: #6e6667;
+    }
+    .tab .on {
+      background: #fffefa;
+      box-shadow: 0 2px 4px #62433214;
+      color: #301f33;
+      font-weight: bold;
+    }
+    .solid,
+    .light {
+      background: #392541;
+      color: white;
+      padding: 10px 17px;
+      font-weight: 550;
+    }
+    .light {
+      background: #fffefa;
+      color: #392541;
+      border: 1px solid #dcd6ce;
+    }
+    .paper {
+      background: #fffefa;
+      border: 1px solid #e4ded4;
+      border-radius: 18px;
+      overflow: hidden;
+    }
+    .hero {
+      display: grid;
+      grid-template-columns: 1.02fr 1.4fr;
+      min-height: 250px;
+    }
+    .total {
+      position: relative;
+      isolation: isolate;
+      background: #37213e;
+      color: #fffef8;
+      padding: 29px 34px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .wave {
+      position: absolute;
+      right: -4px;
+      bottom: -2px;
+      width: 68%;
+      height: auto;
+      z-index: -1;
+      pointer-events: none;
+    }
+    .total small {
+      color: #d5c5d5;
+    }
+    .total label {
+      color: #e3dbe7;
+      letter-spacing: 1px;
+    }
+    .amount {
+      font-size: clamp(37px, 4.15vw, 64px);
+      letter-spacing: -2px;
+      font-weight: 520;
+      line-height: 1.16;
+      margin: 9px 0 20px;
+    }
+    .amount em {
+      font: 400 0.5em/1 Georgia;
+      vertical-align: 15%;
+      margin-right: 7px;
+    }
+    .amount i {
+      font-size: 0.63em;
+      font-style: normal;
+      color: #e2d8e6;
+    }
+    .net {
+      font-size: 18px;
+      color: #d3ed90;
+    }
+    .net small {
+      font-size: 13px;
+      margin-right: 12px;
+      color: #e8dfeb;
+    }
+    .eye {
+      margin-left: 12px;
+      vertical-align: middle;
+    }
+    .negative {
+      color: #b94d31;
+    }
+    .ledger {
+      padding: 24px 32px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .moneyline {
+      font-size: 14px;
+      padding: 9px 0;
+      gap: 18px;
+    }
+    .moneyline b {
+      min-width: 117px;
+      font-size: 17px;
+      text-align: right;
+    }
+    .moneyline span:first-child {
+      width: 84px;
+      color: #5f555c;
+      flex: none;
+    }
+    .rail {
+      flex: 1;
+      background: #f1ede7;
+      height: 11px;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .rail i {
+      display: block;
+      background: var(--c);
+      width: var(--w);
+      height: 100%;
+      border-radius: 3px;
+    }
+    .ledger .row {
+      margin-bottom: 8px;
+    }
+    .link {
+      font-size: 13px;
+      color: #65486a;
+      font-weight: 550;
+    }
+    .grid {
+      margin: 18px 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr);
+      gap: 18px;
+    }
+    .chart,
+    .audit,
+    .recent {
+      padding: 23px 26px;
+    }
+    .legend {
+      font-size: 12px;
+      color: #665c63;
+      display: flex;
+      gap: 16px;
+    }
+    .legend span {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .legend i {
+      display: inline-block;
+      background: var(--c);
+      height: 10px;
+      width: 10px;
+      border-radius: 2px;
+    }
+    .plot {
+      position: relative;
+      margin-top: 14px;
+    }
+    .plot svg {
+      display: block;
+      overflow: visible;
+    }
+    .tooltip {
+      position: absolute;
+      z-index: 3;
+      top: 6px;
+      pointer-events: none;
+      background: #35223e;
+      color: #fff;
+      border-radius: 9px;
+      font-size: 12px;
+      padding: 10px 14px;
+      line-height: 1.8;
+      box-shadow: 0 3px 14px #39254125;
+      display: none;
+    }
+    .plot-note {
+      margin-top: 10px;
+      color: #776a71;
+      display: flex;
+      gap: 10px;
+      font-size: 12px;
+      align-items: center;
+    }
+    .plot-note:before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #8ca952;
+    }
+    .audit {
+      background: #eef2d9;
+      border: 1px solid #dce1c2;
+    }
+    .audit .ratio {
+      border-radius: 30px;
+      background: #dae6ac;
+      color: #425022;
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+    .audit .big {
+      font-size: 40px;
+      font-weight: 600;
+      letter-spacing: -1.6px;
+      margin: 9px 0 0;
+      line-height: 1.35;
+    }
+    .big small {
+      margin-left: 8px;
+      font-size: 14px;
+      font-weight: 400;
+      letter-spacing: 0;
+      color: #5a5d46;
+    }
+    .audit p {
+      font-size: 13px;
+      color: #64654d;
+      margin: 4px 0 13px;
+    }
+    .audit .issue {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      border-top: 1px solid #d7debc;
+      border-radius: 0;
+      padding: 11px 0;
+      gap: 10px;
+    }
+    .issue b {
+      margin-left: auto;
+    }
+    .issue i {
+      height: 7px;
+      width: 7px;
+      border-radius: 50%;
+      background: #b4553f;
+    }
+    .issue + .issue i {
+      background: #b67937;
+    }
+    .issue:last-child i {
+      background: #817193;
+    }
+    .entry {
+      padding: 14px 0;
+      border-top: 1px solid #e8e2d9;
+      display: grid;
+      grid-template-columns: 80px 1.2fr 1fr 1fr auto;
+    }
+    .entry small {
+      font-size: 13px;
+    }
+    .recent .row {
+      margin-bottom: 16px;
+    }
+    .recent {
+      padding-bottom: 10px;
+    }
+    .entry b:last-child {
+      text-align: right;
+    }
+    .plus {
+      color: #467044;
+    }
+    .note {
+      margin: 16px 0 30px;
+      font-size: 12px;
+      color: #71676b;
+    }
+    dialog {
+      border: 0;
+      background: #fffefa;
+      border-radius: 18px;
+      padding: 24px;
+      width: min(420px, 94vw);
+      color: inherit;
+    }
+    dialog::backdrop {
+      background: #24142daa;
+      backdrop-filter: blur(3px);
+    }
+    dialog article {
+      line-height: 2;
+      white-space: pre-line;
+      padding: 20px 0;
+    }
+    .mobile {
+      display: none;
+    }
+    @media (max-width: 1080px) {
+      .hero {
+        grid-template-columns: 1fr 1.3fr;
+      }
+      .total,
+      .ledger {
+        padding: 24px;
+      }
+      .links {
+        gap: 20px;
+        margin-left: 2vw;
+      }
+      .grid {
+        grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+      }
+      .chart,
+      .audit {
+        padding: 20px;
+      }
+      .moneyline {
+        gap: 10px;
+      }
+      .moneyline b {
+        font-size: 15px;
+        min-width: 102px;
+      }
+      .moneyline span:first-child {
+        width: 78px;
+      }
+    }
+    @media (max-width: 810px) {
+      .links,
+      .desktop {
+        display: none;
+      }
+      .mobile {
+        display: flex;
+      }
+      .hero,
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      .grid {
+        gap: 14px;
+        margin: 14px 0;
+      }
+      .total {
+        min-height: 195px;
+      }
+      .amount {
+        font-size: 46px;
+      }
+      .top {
+        margin: 20px 0 14px;
+      }
+      .top h1 {
+        font-size: 22px;
+      }
+      .top small {
+        font-size: 11px;
+      }
+      .total,
+      .ledger,
+      .chart,
+      .audit,
+      .recent {
+        padding: 20px;
+      }
+      .ledger {
+        padding-block: 16px;
+      }
+      .tab button {
+        padding: 6px 13px;
+        font-size: 13px;
+      }
+      .moneyline {
+        padding: 6px 0;
+      }
+      .entry {
+        grid-template-columns: 1fr auto;
+        gap: 3px;
+      }
+      .entry b:nth-child(2) {
+        grid-row: 1;
+        grid-column: 1;
+      }
+      .entry b:last-child {
+        grid-row: 1;
+        grid-column: 2;
+      }
+      .entry small:nth-child(3) {
+        display: none;
+      }
+      .entry small:nth-child(4) {
+        text-align: right;
+      }
+      .entry span {
+        grid-column: 1;
+        grid-row: 2;
+        color: #766b73;
+        font-size: 12px;
+      }
+      .nav {
+        position: fixed;
+        bottom: 0;
+        width: 100%;
+        background: #fffef9;
+        border-top: 1px solid #e3ded2;
+        z-index: 4;
+        justify-content: space-evenly;
+        padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+      }
+      .nav button {
+        flex-direction: column;
+        gap: 3px;
+        font-size: 11px;
+        color: #746577;
+        min-width: 55px;
+      }
+      .nav .current {
+        color: #301434;
+        font-weight: bold;
+      }
+      .nav .add {
+        background: #38213f;
+        color: #e4f4b2;
+        width: 46px;
+        min-width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        font-size: 26px;
+      }
+      .brand {
+        font-size: 17px;
+      }
+      header .row {
+        height: 59px;
+      }
+      main {
+        padding-bottom: 68px;
+      }
+      .chart .row {
+        gap: 6px;
+      }
+      .legend {
+        gap: 9px;
+      }
+      .moneyline b {
+        font-size: 15px;
+      }
+      .rail {
+        height: 9px;
+      }
+      .ledger h2,
+      .chart h2,
+      .audit h2,
+      .recent h2 {
+        font-size: 16px;
+      }
+      .net {
+        font-size: 16px;
+      }
+      .amount {
+        letter-spacing: -1.5px;
+      }
+      .note {
+        margin-bottom: 28px;
+      }
+      .top .items {
+        gap: 0;
+      }
+      .wave {
+        width: 59%;
+      }
+    }
+    @media (max-width: 420px) {
+      .tab button {
+        padding: 6px 10px;
+      }
+      .amount {
+        font-size: 40px;
+      }
+      .top small {
+        max-width: 155px;
+        font-size: 10px;
+      }
+      .top h1 {
+        font-size: 21px;
+      }
+      .total {
+        min-height: 175px;
+      }
+      .hero,
+      .paper {
+        border-radius: 15px;
+      }
+      .ledger,
+      .audit,
+      .chart,
+      .total {
+        padding: 16px;
+      }
+      .moneyline {
+        gap: 7px;
+      }
+      .legend {
+        font-size: 11px;
+      }
+      .moneyline span:first-child {
+        width: 73px;
+        font-size: 13px;
+      }
+    }
+  </style>
+  <header>
+    <div class="row">
+      <div class="brand items">
+        <svg width="34" height="34" viewBox="0 0 40 40">
+          <rect width="40" height="40" rx="13" fill="#392340" />
+          <path
+            fill="#dbeda6"
+            d="M8 10Q8 8 11 10L16 14H24L29 10Q32 8 32 10V22C32 34 8 34 8 22Z"
+          />
+          <path
+            d="M15 19v3M25 19v3"
+            stroke="#392340"
+            stroke-width="3"
+            stroke-linecap="round"
+          /></svg
+        >蓝猫 · 运营
+      </div>
+      <nav class="links">
+        <button onclick="scrollTo(0,0)">资金总览</button
+        ><button onclick="openView('流水')">收支流水</button
+        ><button onclick="openView('对账')">收钱吧对账</button
+        ><button onclick="openView('月报')">月报</button>
+      </nav>
+      <div class="items">
+        <span class="demo">设计稿 02 · 示例数据</span
+        ><span class="user desktop">财</span>
+      </div>
+    </div>
+  </header>
+  <main>
+    <div class="top">
+      <div>
+        <h1>资金总览</h1>
+        <small id="range"></small>
+      </div>
+      <div class="items">
+        <div class="tab" id="period"></div>
+        <button class="light desktop" onclick="openView('导入')">
+          导入账单</button
+        ><button class="solid desktop" onclick="openView('记账')">
+          ＋ 记一笔
+        </button>
+      </div>
+    </div>
+    <section class="paper hero">
+      <div class="total">
+        <svg class="wave" id="wave" viewBox="0 0 420 270"></svg>
+        <div>
+          <label>项目余款 · 元</label
+          ><button
+            class="eye"
+            aria-label="切换余额显示"
+            onclick="hide=!hide;render(current)"
+          >
+            <svg
+              width="19"
+              height="16"
+              viewBox="0 0 22 16"
+              fill="none"
+              stroke="#e3dbe7"
+              stroke-width="1.5"
+            >
+              <path d="M1 8Q11 -6 21 8Q11 22 1 8Z" />
+              <circle cx="11" cy="8" r="3" />
+            </svg>
+          </button>
+        </div>
+        <div class="amount" id="balance"></div>
+        <div class="net" id="net"></div>
+        <small id="start"></small>
+      </div>
+      <div class="ledger">
+        <div class="row">
+          <h2 id="heading"></h2>
+          <button class="link" onclick="openView('流水')">查看流水 ↗</button>
+        </div>
+        <div id="metrics"></div>
+      </div>
+    </section>
+    <div class="grid">
+      <section class="paper chart">
+        <div class="row">
+          <h2>资金进出</h2>
+          <div class="legend">
+            <span><i style="--c: #653f6b"></i>收入</span
+            ><span><i style="--c: #df926d"></i>流出</span
+            ><span><i style="--c: #6a8942; border-radius: 50%"></i>净流入</span>
+          </div>
+        </div>
+        <div class="plot" id="plot"></div>
+        <div class="plot-note" id="peak"></div>
+      </section>
+      <section class="paper audit">
+        <div class="row">
+          <h2>收钱吧对账</h2>
+          <span class="ratio" id="ratio"></span>
+        </div>
+        <div class="big" id="num"></div>
+        <p id="summary"></p>
+        <div id="issues"></div>
+      </section>
+    </div>
+    <section class="paper recent">
+      <div class="row">
+        <h2>最近流水</h2>
+        <button class="link" onclick="openView('流水')">全部流水 ↗</button>
+      </div>
+      <div id="list"></div>
+    </section>
+    <div class="note">
+      北京时间 ·
+      收入含会员充值，储值消费不重复计入。服务者支出按钱包实际出款统计。账单金额仅用于核对。
+    </div>
+  </main>
+  <nav class="mobile nav">
+    <button class="current" onclick="scrollTo(0,0)">
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        fill="none"
+        stroke-width="1.7"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+      >
+        <path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" /></svg
+      ><span>总览</span></button
+    ><button onclick="openView('流水')">
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        fill="none"
+        stroke-width="1.7"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+      >
+        <path d="M3 7h17l-4-4 M21 17H4l4 4" /></svg
+      ><span>流水</span></button
+    ><button class="add" aria-label="记一笔" onclick="openView('记账')">
+      ＋</button
+    ><button onclick="openView('对账')">
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        fill="none"
+        stroke-width="1.7"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+      >
+        <path d="M5 4h14v16H5z M8 12l3 3 5-6" /></svg
+      ><span>对账</span></button
+    ><button onclick="openView('月报')">
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        fill="none"
+        stroke-width="1.7"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+      >
+        <path d="M4 4v16h16 M9 15v-4 M14 15V6 M19 15V9" /></svg
+      ><span>月报</span>
+    </button>
+  </nav>
+  <dialog id="modal">
+    <div class="row">
+      <h2 id="caption"></h2>
+      <button class="light" onclick="document.querySelector('dialog').close()">
+        关闭
+      </button>
+    </div>
+    <article id="detail"></article>
+    <small>设计预览 · 无真实数据，操作不入账</small>
+  </dialog>
+  <script>
+    const el = (id) => document.getElementById(id),
+      fmt = (n) =>
+        n.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }),
+      sum = (a) => a.reduce((a, b) => a + b, 0);
+    const income = [
+        14300, 22800, 17900, 29600, 21400, 24900, 13600, 19800, 31800, 26900,
+        20500, 29700, 16500, 18460, 26140, 20380, 25050,
+      ],
+      out = [
+        7200, 12200, 9450, 16900, 11280, 14320, 8300, 11600, 14900, 11200,
+        10340, 17100, 9200, 10250, 15500, 12400, 12680,
+      ];
+    const periods = [
+      [
+        "今日",
+        "12.17",
+        [1840, 530, 2700, 1450, 3950, 2100, 3350, 2880, 2640, 3610],
+        [820, 230, 1090, 610, 1740, 1320, 2040, 980, 1600, 2250],
+        1960,
+        450,
+        182,
+        [1, 1, 1],
+      ],
+      [
+        "本周",
+        "12.14 – 12.17",
+        income.slice(-4),
+        out.slice(-4),
+        6490,
+        1390,
+        636,
+        [2, 3, 1],
+      ],
+      ["本月", "12.01 – 12.17", income, out, 31960, 6890, 2793, [3, 4, 5]],
+    ];
+    let current = 2,
+      hide = false;
+    const rows = [
+      ["18:26", "订单收款", "收钱吧在线支付", "订单 6218", 398],
+      ["18:12", "服务者出款", "钱包提现", "提现 8192", -1260],
+      ["17:54", "会员充值", "微信支付", "充值 7235", 1000],
+      ["16:30", "办公采购", "设备配件", "支出 2591", -328],
+    ];
+    el("wave").innerHTML = Array.from(
+      { length: 30 },
+      (_, k) =>
+        '<path fill="none" stroke="#dcc0ed" opacity=".22" stroke-width="1" d="M' +
+        k * 6 +
+        " 280 C 270 " +
+        (310 - k * 8) +
+        " 245 " +
+        (20 + k * 8) +
+        " 430 " +
+        (5 + k * 7) +
+        '"/>'
+    ).join("");
+    function render(i) {
+      current = i;
+      const [name, date, a, b, other, refund, n, issues] = periods[i],
+        net = sum(a) - sum(b);
+      el("range").innerText =
+        (innerWidth < 490 ? "" : "2026.") + date + " · 18:30";
+      el("period").innerHTML = periods
+        .map(
+          ([label], j) =>
+            '<button class="' +
+            (i === j ? "on" : "") +
+            '" onclick="render(' +
+            j +
+            ')">' +
+            label +
+            "</button>"
+        )
+        .join("");
+      el("balance").innerHTML = hide ? "••••••" : "<em>¥</em>186,420<i>.58</i>";
+      el("start").innerText =
+        "期初余款　" + (hide ? "••••••" : "¥ " + fmt(186420.58 - net));
+      el("net").innerHTML = "<small>" + name + "净流入</small>+ " + fmt(net);
+      el("heading").innerText = name + "收支";
+      el("metrics").innerHTML = ["收入", "服务者支出", "其他支出", "退款"]
+        .map((label, k) => {
+          const v = [sum(a), sum(b) - other - refund, other, refund][k];
+          return (
+            '<div class="moneyline"><span>' +
+            label +
+            '</span><div class="rail"><i style="--c:' +
+            ["#67436c", "#d78d65", "#dcb779", "#a491ae"][k] +
+            ";--w:" +
+            (100 * v) / sum(a) +
+            '%"></i></div><b>' +
+            (k ? "− " : "+ ") +
+            fmt(v) +
+            "</b></div>"
+          );
+        })
+        .join("");
+      el("ratio").innerText =
+        "匹配率 " + ((1 - sum(issues) / n) * 100).toFixed(1) + "%";
+      el("num").innerHTML = sum(issues) + "<small>笔待核查</small>";
+      el("summary").innerText =
+        "共 " +
+        n.toLocaleString() +
+        " 笔账单，已匹配 " +
+        (n - sum(issues)).toLocaleString() +
+        " 笔";
+      el("issues").innerHTML = ["金额不符", "仅账单有", "待人工确认"]
+        .map(
+          (s, j) =>
+            '<button class="issue" onclick="openView(\'' +
+            s +
+            "')\"><i></i>" +
+            s +
+            "<b>" +
+            issues[j] +
+            " 笔</b>↗</button>"
+        )
+        .join("");
+      el("list").innerHTML = rows
+        .map(
+          (r) =>
+            '<div class="entry"><span>' +
+            r[0] +
+            "</span><b>" +
+            r[1] +
+            "</b><small>" +
+            r[2] +
+            "</small><small>" +
+            r[3] +
+            '</small><b class="' +
+            (r[4] > 0 ? "plus" : "") +
+            '">' +
+            (r[4] > 0 ? "+" : "−") +
+            fmt(Math.abs(r[4])) +
+            "</b></div>"
+        )
+        .join("");
+      draw();
+    }
+    function draw() {
+      const box = el("plot"),
+        w = box.clientWidth,
+        h = w < 460 ? 203 : 241,
+        [, , a, b] = periods[current],
+        dx = (w - 38) / a.length,
+        bw = Math.min(dx * 0.56, 34),
+        s = current === 0 ? 1000 : 8000,
+        unit = (h - 42) / (7 * s),
+        z = 10 + 4 * s * unit,
+        x = (i) => 38 + (i + 0.5) * dx,
+        y = (v) => z - v * unit,
+        net = a.map((v, i) => v - b[i]),
+        tick = (i) =>
+          current === 0
+            ? String(i * 2).padStart(2, "0") + ":00"
+            : (current === 1 ? 14 + i : i + 1) + "日";
+      let svg = '<svg width="100%" viewBox="0 0 ' + w + " " + h + '">';
+      for (let j = -3; j <= 4; j++) {
+        if (j % 2 && j !== -3) continue;
+        svg +=
+          '<path d="M38 ' +
+          y(j * s) +
+          "H" +
+          w +
+          '" stroke="' +
+          (j ? "#e8e2db" : "#a89aa7") +
+          '" stroke-dasharray="' +
+          (j ? "3 4" : "none") +
+          '"/><text x="31" y="' +
+          (y(j * s) + 4) +
+          '" font-size="11" text-anchor="end" fill="#81777b">' +
+          (j ? (j * s) / 1000 + "k" : 0) +
+          "</text>";
+      }
+      for (let i = 0; i < a.length; i++) {
+        svg +=
+          '<rect x="' +
+          (x(i) - bw / 2) +
+          '" y="' +
+          y(a[i]) +
+          '" width="' +
+          bw +
+          '" height="' +
+          a[i] * unit +
+          '" rx="3" fill="#65416d"/><rect x="' +
+          (x(i) - bw / 2) +
+          '" y="' +
+          (z + 2) +
+          '" width="' +
+          bw +
+          '" height="' +
+          b[i] * unit +
+          '" rx="3" fill="#e19a76"/>';
+        if (
+          i % (current === 2 ? (w < 490 ? 4 : 2) : current === 0 ? 3 : 1) ===
+          0
+        )
+          svg +=
+            '<text x="' +
+            x(i) +
+            '" y="' +
+            (h - 4) +
+            '" text-anchor="middle" font-size="11" fill="#786b75">' +
+            tick(i) +
+            "</text>";
+      }
+      svg +=
+        '<polyline fill="none" stroke="#fffefa" stroke-width="4" points="' +
+        net.map((v, i) => x(i) + "," + y(v)).join(" ") +
+        '"/><polyline fill="none" stroke="#718c37" stroke-width="2" points="' +
+        net.map((v, i) => x(i) + "," + y(v)).join(" ") +
+        '"/>' +
+        net
+          .map(
+            (v, i) =>
+              '<circle cx="' +
+              x(i) +
+              '" cy="' +
+              y(v) +
+              '" r="3.8" stroke="#fff" stroke-width="1.5" fill="#718c37"/>'
+          )
+          .join("");
+      box.innerHTML = svg + '</svg><div class="tooltip" id="tip"></div>';
+      const top = net.indexOf(Math.max(...net));
+      el("peak").innerText = tick(top) + " 净流入最高　+ ¥ " + fmt(net[top]);
+      box.onpointermove = box.onclick = (e) => {
+        const i = Math.max(
+          0,
+          Math.min(
+            a.length - 1,
+            Math.floor((e.clientX - box.getBoundingClientRect().left - 38) / dx)
+          )
+        );
+        el("tip").innerHTML =
+          tick(i) +
+          "<br>收入　" +
+          fmt(a[i]) +
+          "<br>流出　" +
+          fmt(b[i]) +
+          "<br>净额　" +
+          fmt(net[i]);
+        el("tip").style.cssText =
+          "display:block;left:" +
+          Math.max(0, Math.min(w - 146, x(i) + 10)) +
+          "px";
+      };
+      box.onpointerleave = () => (el("tip").style.display = "none");
+    }
+    function openView(k) {
+      const [name, , a, b, , , n, issues] = periods[current];
+      el("caption").innerText = k;
+      el("detail").innerText = {
+        流水: rows.map((r) => r[0] + "　" + r[1] + "　" + fmt(r[4])).join("\n"),
+        月报:
+          "12 月资金月报\n期初余款　" +
+          (hide ? "••••••" : "11,510.58") +
+          "\n收入　379,730.00\n总流出　204,820.00\n期末余款　" +
+          (hide ? "••••••" : "186,420.58"),
+        对账:
+          name +
+          " " +
+          n +
+          " 笔账单 · 待核查 " +
+          sum(issues) +
+          " 笔\n收款与退款分开核对，金额一致后再确认。",
+        记账: "支出金额　¥ 328.00\n用途　办公采购 · 设备配件\n付款日　2026 年 12 月 17 日",
+        导入: "选取收钱吧明细文件 → 核查样例和金额 → 确认导入\n可使用 XLSX 或 CSV。",
+        金额不符:
+          "收钱吧流水 SQB028\n账单金额 ¥ 298.00\n系统金额 ¥ 198.00\n差额 + ¥ 100.00\n请核对补收流水。",
+        仅账单有:
+          "收钱吧流水 SQB031\n账单金额 ¥ 68.00\n未找到对应订单，请核实是否漏记。",
+        待人工确认:
+          "收钱吧流水 SQB041\n同一时段有 2 笔 ¥ 168.00 的订单，请核对经手人与收款凭证。",
+      }[k];
+      el("modal").showModal();
+    }
+    render(2);
+    window.onresize = draw;
+  </script>
+</html>

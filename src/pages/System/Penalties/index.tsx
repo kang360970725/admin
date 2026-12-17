@@ -1,21 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  Button,
-  Card,
-  Col,
-  Form,
-  Input,
-  InputNumber,
-  message,
-  Modal,
-  Row,
-  Select,
-  Space,
-  Statistic,
-  Table,
-  Tabs,
-  Tag,
-} from 'antd';
+import { RecordTable as Table } from '@/components/RecordTable';
+import { Button, Card, Col, Form, Input, InputNumber, message, Modal, Row, Select, Space, Statistic, Tabs, Tag } from 'antd';
 import { PageContainer } from '@ant-design/pro-components';
 import dayjs from 'dayjs';
 import {

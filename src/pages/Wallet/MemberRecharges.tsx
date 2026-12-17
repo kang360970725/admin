@@ -1,6 +1,7 @@
 import React from 'react';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
-import { PageContainer, ProTable } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
+import { PageContainer } from '@ant-design/pro-components';
 import { Alert, Button, Descriptions, Form, Input, message, Modal, Select, Space, Tag } from 'antd';
 import dayjs from 'dayjs';
 import { getCouponTemplates, getMemberLevelConfigs, getMemberRechargeOrders, previewMemberRechargeRefund, refundMemberRecharge } from '@/services/api';

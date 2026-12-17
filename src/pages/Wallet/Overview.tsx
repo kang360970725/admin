@@ -35,16 +35,16 @@ export default function WalletOverview() {
         <PageContainer>
             <ProCard loading={loading} bordered>
                 <Row gutter={16}>
-                    <Col span={6}>
+                    <Col xs={12} md={6}>
                         <Statistic title="总资产" value={total} precision={2} />
                     </Col>
-                    <Col span={6}>
+                    <Col xs={12} md={6}>
                         <Statistic title="可用余额" value={available} precision={2} />
                     </Col>
-                    <Col span={6}>
+                    <Col xs={12} md={6}>
                         <Statistic title="冻结余额" value={frozen} precision={2} />
                     </Col>
-                    <Col span={6}>
+                    <Col xs={12} md={6}>
                         <Statistic title="保证金账户" value={deposit} precision={2} />
                     </Col>
                 </Row>
@@ -53,7 +53,7 @@ export default function WalletOverview() {
 
                 <ProDescriptions
                     title="账户信息"
-                    column={2}
+                    column={{ xs: 1, sm: 1, md: 2 }}
                     dataSource={account as any}
                     columns={[
                         { title: '钱包ID', dataIndex: 'id' },

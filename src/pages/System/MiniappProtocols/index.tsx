@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { PageContainer } from '@ant-design/pro-components';
-import { Alert, Button, Card, Form, Input, InputNumber, message, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Tabs, Typography, Upload } from 'antd';
+import { RecordTable as Table } from '@/components/RecordTable';
+import { Alert, Button, Card, Form, Input, InputNumber, message, Modal, Popconfirm, Select, Space, Switch, Tag, Tabs, Typography, Upload } from 'antd';
 import { DeleteOutlined, PlusOutlined, ReloadOutlined, UploadOutlined } from '@ant-design/icons';
 import { Editor, Toolbar } from '@wangeditor/editor-for-react';
 import type { IDomEditor, IEditorConfig, IToolbarConfig } from '@wangeditor/editor';
@@ -550,7 +551,7 @@ const MiniappProtocolsPage: React.FC = () => {
                           <img
                             src={String(value)}
                             alt="cover"
-                            style={{ width: 56, height: 36, objectFit: 'cover', borderRadius: 6, border: '1px solid #f0f0f0' }}
+                            style={{ width: 56, height: 36, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--bc-line)' }}
                           />
                         ) : (
                           <Tag>无</Tag>
@@ -747,7 +748,7 @@ const MiniappProtocolsPage: React.FC = () => {
                 <img
                   src={coverImage}
                   alt="protocol-cover"
-                  style={{ width: 128, height: 84, objectFit: 'cover', borderRadius: 8, border: '1px solid #f0f0f0' }}
+                  style={{ width: 128, height: 84, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--bc-line)' }}
                 />
               ) : (
                 <Tag color="default">未设置封面</Tag>

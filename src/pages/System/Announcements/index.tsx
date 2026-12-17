@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, DatePicker, Form, Input, message, Modal, Select, Space, Switch, Tag } from 'antd';
 import dayjs from 'dayjs';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
-import { ProTable } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
 import { Editor, Toolbar } from '@wangeditor/editor-for-react';
 import type { IDomEditor, IEditorConfig, IToolbarConfig } from '@wangeditor/editor';
 import '@wangeditor/editor/dist/css/style.css';
@@ -314,7 +314,7 @@ const AnnouncementsPage: React.FC = () => {
             name="content"
             rules={[{ required: true, message: '请输入公告内容' }]}
           >
-            <div style={{ border: '1px solid #f0f0f0', borderRadius: 6 }}>
+            <div style={{ border: '1px solid var(--bc-line)', borderRadius: 6 }}>
               <Toolbar editor={editor} defaultConfig={toolbarConfig} mode="default" style={{ borderBottom: '1px solid #f0f0f0' }} />
               <Editor
                 defaultConfig={editorConfig}

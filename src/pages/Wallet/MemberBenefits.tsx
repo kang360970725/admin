@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dayjs from 'dayjs';
-import { ModalForm, PageContainer, ProFormDigit, ProFormSelect, ProFormSwitch, ProFormText, ProFormTextArea, ProTable } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
+import { ModalForm, PageContainer, ProFormDigit, ProFormSelect, ProFormSwitch, ProFormText, ProFormTextArea } from '@ant-design/pro-components';
 import { Alert, Button, Card, Collapse, Empty, Form, InputNumber, message, Popconfirm, Select, Space, Switch, Tabs, Tag, TreeSelect, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import {
@@ -205,7 +206,7 @@ export default function MemberBenefitsPage() {
             return <Collapse
               key={field.key}
               defaultActiveKey={fields.length <= 2 ? ['editor'] : []}
-              style={{ background: '#fff', borderRadius: 12 }}
+              style={{ background: 'var(--bc-surface,#fff)', borderRadius: 12 }}
               items={[{
                 key: 'editor',
                 label: <Space wrap>
@@ -239,7 +240,7 @@ export default function MemberBenefitsPage() {
                   </div>
                   <Form.Item noStyle shouldUpdate={(prev, next) => prev?.benefits?.[field.name]?.grantMode !== next?.benefits?.[field.name]?.grantMode}>
                     {({ getFieldValue }) => getFieldValue(['benefits', field.name, 'grantMode']) === 'AUTOMATIC_DISCOUNT' ? (
-                      <Card size="small" title="自动折扣规则" style={{ background: '#fafafa', borderRadius: 10 }}>
+                      <Card size="small" title="自动折扣规则" style={{ background: 'var(--bc-soft,#fafafa)', borderRadius: 10 }}>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0 16px' }}>
                           <Form.Item {...field} name={[field.name, 'discountRate']} label="折后比例（%）" rules={[{ required: true, message: '请输入折后比例' }]}><InputNumber min={1} max={100} precision={2} style={{ width: '100%' }} placeholder="如 98 表示九八折" /></Form.Item>
                           <Form.Item {...field} name={[field.name, 'excludedCategoryIds']} label="不参与折扣的游戏分类" extra="选择后，该分类下商品不享受本等级折扣">

@@ -1,6 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {useModel, useNavigate} from '@umijs/max';
-import {Button, Card, Checkbox, Col, Collapse, DatePicker, Form, Input, InputNumber, List, message, Modal, Pagination, Row, Select, Space, Tag, Tooltip, Typography} from 'antd';
+import {Button, Card, Drawer, Checkbox, Col, Collapse, DatePicker, Form, Input, InputNumber, List, message, Modal, Pagination, Row, Select, Space, Tag, Tooltip, Typography} from 'antd';
 import {
     createOrder,
     createShouqianbaPaymentRequest,
@@ -13,7 +13,8 @@ import {
     updateOrder,
 } from '@/services/api';
 import OrderUpsertModal from './components/OrderForm';
-import {PageContainer, ProTable, type ActionType} from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
+import { PageContainer, type ActionType } from '@ant-design/pro-components';
 import dayjs from 'dayjs';
 import { useIsMobile } from '@/utils/useIsMobile';
 import { maskPhone } from '@/utils/privacy';
@@ -134,6 +135,8 @@ const OrdersPage: React.FC = () => {
     const [mobileOrders, setMobileOrders] = useState<any[]>([]);
     const [mobileTotal, setMobileTotal] = useState(0);
     const [mobilePage, setMobilePage] = useState(1);
+    const queue = new URLSearchParams(window.location.search).get('queue') || '';
+    const queueStatus = ['WAIT_ASSIGN', 'WAIT_ACCEPT', 'COMPLETED_PENDING_CONFIRM'].includes(queue) ? queue : undefined;
     const [mobileFilters, setMobileFilters] = useState<{
         keyword?: string;
         status?: string;
@@ -143,7 +146,16 @@ const OrdersPage: React.FC = () => {
         customerGameId?: string;
         orderMonth?: string;
         orderSource?: string;
-    }>({});
+    }>({ status: queueStatus });
+
+    const [filterOpen, setFilterOpen] = useState(false);
+    const [draft, setDraft] = useState(mobileFilters);
+    const filterCount = Object.entries(mobileFilters).filter(([k, v]) => k !== 'keyword' && v !== undefined && v !== null && v !== '').length;
+    const applyFilters = (next: typeof mobileFilters) => {
+        setMobileFilters(next);
+        setFilterOpen(false);
+        void loadMobileOrders(1, next);
+    };
 
     useEffect(() => {
         (async () => {
@@ -351,7 +363,7 @@ const OrdersPage: React.FC = () => {
                     style={{
                         width: '100%',
                         borderRadius: 12,
-                        borderColor: row?.isPaid === false && !row?.isGifted ? 'rgba(255,77,79,.35)' : '#f0f0f0',
+                        borderColor: row?.isPaid === false && !row?.isGifted ? 'rgba(255,77,79,.35)' : 'var(--bc-line)',
                     }}
                     bodyStyle={{ padding: 12 }}
                 >
@@ -375,7 +387,7 @@ const OrdersPage: React.FC = () => {
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' }}>
                             <div style={{ minWidth: 0, flex: 1 }}>
                                 <Text type="secondary" style={{ fontSize: 12 }}>项目</Text>
-                                <div style={{ fontWeight: 600, wordBreak: 'break-word' }}>{row?.project?.name || '-'}</div>
+                                <div style={{ fontWeight: 600, wordBreak: 'break-word' }}>{row?.project?.name || row?.projectSnapshot?.name || '-'}</div>
                             </div>
                             <div style={{ textAlign: 'right', flexShrink: 0 }}>
                                 <Text type="secondary" style={{ fontSize: 12 }}>实付</Text>
@@ -482,6 +494,7 @@ const OrdersPage: React.FC = () => {
         {
             title: '状态',
             dataIndex: 'status',
+            initialValue: queueStatus,
             width: 130,
             hideInTable: false,
             order: 70,
@@ -663,32 +676,32 @@ const OrdersPage: React.FC = () => {
                 <Space direction="vertical" size={isMobile ? 6 : 8} style={{width: '100%'}}>
                     <Row gutter={[8, 8]}>
                         <Col xs={12} sm={6}>
-                            <div style={{padding: isMobile ? '4px 8px' : '6px 10px', borderRadius: 8, background: '#fafafa', border: '1px solid #f0f0f0'}}>
-                                <div style={{fontSize: 11, color: 'rgba(0,0,0,.45)', lineHeight: 1.1}}>今日订单</div>
+                            <div style={{padding: isMobile ? '4px 8px' : '6px 10px', borderRadius: 8, background: 'var(--bc-soft,#fafafa)', border: '1px solid var(--bc-line)'}}>
+                                <div style={{fontSize: 11, color: 'var(--bc-muted)', lineHeight: 1.1}}>今日订单</div>
                                 <div style={{fontSize: isMobile ? 16 : 18, fontWeight: 600, lineHeight: 1.15}}>
                                     {Number(todayOverview?.allOrderCount || 0)}
                                 </div>
                             </div>
                         </Col>
                         <Col xs={12} sm={6}>
-                            <div style={{padding: isMobile ? '4px 8px' : '6px 10px', borderRadius: 8, background: '#fafafa', border: '1px solid #f0f0f0'}}>
-                                <div style={{fontSize: 11, color: 'rgba(0,0,0,.45)', lineHeight: 1.1}}>今日营收</div>
+                            <div style={{padding: isMobile ? '4px 8px' : '6px 10px', borderRadius: 8, background: 'var(--bc-soft,#fafafa)', border: '1px solid var(--bc-line)'}}>
+                                <div style={{fontSize: 11, color: 'var(--bc-muted)', lineHeight: 1.1}}>今日营收</div>
                                 <div style={{fontSize: isMobile ? 16 : 18, fontWeight: 600, lineHeight: 1.15}}>
                                     ¥{Number(todayOverview?.allPaidAmountTotal || 0).toFixed(2)}
                                 </div>
                             </div>
                         </Col>
                         <Col xs={12} sm={6}>
-                            <div style={{padding: isMobile ? '4px 8px' : '6px 10px', borderRadius: 8, background: '#fafafa', border: '1px solid #f0f0f0'}}>
-                                <div style={{fontSize: 11, color: 'rgba(0,0,0,.45)', lineHeight: 1.1}}>收钱吧</div>
+                            <div style={{padding: isMobile ? '4px 8px' : '6px 10px', borderRadius: 8, background: 'var(--bc-soft,#fafafa)', border: '1px solid var(--bc-line)'}}>
+                                <div style={{fontSize: 11, color: 'var(--bc-muted)', lineHeight: 1.1}}>收钱吧</div>
                                 <div style={{fontSize: isMobile ? 16 : 18, fontWeight: 600, lineHeight: 1.15}}>
                                     ¥{Number(todayOverview?.manualReceiptAmountTotal || 0).toFixed(2)}
                                 </div>
                             </div>
                         </Col>
                         <Col xs={12} sm={6}>
-                            <div style={{padding: isMobile ? '4px 8px' : '6px 10px', borderRadius: 8, background: '#fafafa', border: '1px solid #f0f0f0'}}>
-                                <div style={{fontSize: 11, color: 'rgba(0,0,0,.45)', lineHeight: 1.1}}>会员充值实收</div>
+                            <div style={{padding: isMobile ? '4px 8px' : '6px 10px', borderRadius: 8, background: 'var(--bc-soft,#fafafa)', border: '1px solid var(--bc-line)'}}>
+                                <div style={{fontSize: 11, color: 'var(--bc-muted)', lineHeight: 1.1}}>会员充值实收</div>
                                 <div style={{fontSize: isMobile ? 16 : 18, fontWeight: 600, lineHeight: 1.15}}>
                                     ¥{Number(todayOverview?.rechargeAmountTotal || 0).toFixed(2)}
                                 </div>
@@ -705,7 +718,7 @@ const OrdersPage: React.FC = () => {
                                 label: '查看统计说明',
                                 children: (
                                     <Space direction="vertical" size={6} style={{width: '100%'}}>
-                                        <div style={{fontSize: 12, color: 'rgba(0,0,0,.45)'}}>
+                                        <div style={{fontSize: 12, color: 'var(--bc-muted)'}}>
                                             按北京时间收款当日统计，补收不回补原付款日。今日营收含会员充值实收，不含赠送余额，储值消费不重复计收入；金额为退款前收款。今日订单为当日有收款或储值消费的去重订单数。
                                         </div>
                                     </Space>
@@ -724,28 +737,28 @@ const OrdersPage: React.FC = () => {
                 >
                     <Row gutter={[8, 8]}>
                         <Col xs={24} sm={8}>
-                            <div style={{fontSize: 11, color: 'rgba(0,0,0,.45)', lineHeight: 1.1}}>客户游戏ID</div>
+                            <div style={{fontSize: 11, color: 'var(--bc-muted)', lineHeight: 1.1}}>客户游戏ID</div>
                             <div style={{fontSize: isMobile ? 15 : 16, fontWeight: 600, lineHeight: 1.3, wordBreak: 'break-all'}}>
                                 {consumptionSummary.customerGameId}
                             </div>
-                            <div style={{fontSize: 12, color: 'rgba(0,0,0,.45)', marginTop: 2}}>
+                            <div style={{fontSize: 12, color: 'var(--bc-muted)', marginTop: 2}}>
                                 {consumptionSummary.orderMonth ? `月份：${consumptionSummary.orderMonth}` : '月份：全部'}
                             </div>
                         </Col>
                         <Col xs={8} sm={4}>
-                            <div style={{fontSize: 11, color: 'rgba(0,0,0,.45)', lineHeight: 1.1}}>订单数</div>
+                            <div style={{fontSize: 11, color: 'var(--bc-muted)', lineHeight: 1.1}}>订单数</div>
                             <div style={{fontSize: isMobile ? 16 : 18, fontWeight: 600, lineHeight: 1.15}}>
                                 {Number(consumptionSummary.orderCount || 0)}
                             </div>
                         </Col>
                         <Col xs={8} sm={6}>
-                            <div style={{fontSize: 11, color: 'rgba(0,0,0,.45)', lineHeight: 1.1}}>应付合计</div>
+                            <div style={{fontSize: 11, color: 'var(--bc-muted)', lineHeight: 1.1}}>应付合计</div>
                             <div style={{fontSize: isMobile ? 16 : 18, fontWeight: 600, lineHeight: 1.15}}>
                                 ¥{Number(consumptionSummary.receivableAmount || 0).toFixed(2)}
                             </div>
                         </Col>
                         <Col xs={8} sm={6}>
-                            <div style={{fontSize: 11, color: 'rgba(0,0,0,.45)', lineHeight: 1.1}}>实付合计</div>
+                            <div style={{fontSize: 11, color: 'var(--bc-muted)', lineHeight: 1.1}}>实付合计</div>
                             <div style={{fontSize: isMobile ? 16 : 18, fontWeight: 600, lineHeight: 1.15}}>
                                 ¥{Number(consumptionSummary.paidAmount || 0).toFixed(2)}
                             </div>
@@ -770,100 +783,104 @@ const OrdersPage: React.FC = () => {
                                     void loadMobileOrders(1, next);
                                 }}
                             />
-                            <Row gutter={[8, 8]}>
-                                <Col span={12}>
-                                    <Select
+                            <Space style={{ width: '100%', justifyContent: 'space-between' }}>
+                                <Button onClick={() => { setDraft(mobileFilters); setFilterOpen(true); }}>
+                                    筛选条件{filterCount ? ` · ${filterCount}` : ''}
+                                </Button>
+                                {hasOrderPermission('orders:list:create:button') && (
+                                    <Button type="primary" onClick={() => { setCreatedPayment(null); setCreateOpen(true); }}>新建订单</Button>
+                                )}
+                            </Space>
+                            <Drawer title="订单筛选" placement="bottom" height="min(82dvh, 680px)"
+                                rootClassName="bc-filter-sheet" open={filterOpen} onClose={() => setFilterOpen(false)}
+                                footer={<Space style={{width:'100%',justifyContent:'space-between'}}>
+                                    <Button onClick={() => applyFilters({})}>重置全部</Button>
+                                    <Button type="primary" onClick={() => applyFilters(draft)}>查看订单</Button>
+                                </Space>}>
+                            <Row gutter={[8, 14]}>
+                                <Col span={24}>
+                                    <div className="bc-filter-label">状态</div>
+                                    <Select aria-label="状态"
                                         allowClear
                                         placeholder="状态"
-                                        value={mobileFilters.status}
+                                        value={draft.status}
                                         options={Object.entries(statusText).map(([value, meta]) => ({ value, label: meta.text }))}
-                                        onChange={(value) => setMobileFilters((prev) => ({ ...prev, status: value }))}
+                                        onChange={(value) => setDraft((prev) => ({ ...prev, status: value }))}
                                         style={{ width: '100%' }}
                                     />
                                 </Col>
-                                <Col span={12}>
-                                    <Select
+                                <Col span={24}>
+                                    <div className="bc-filter-label">收款</div>
+                                    <Select aria-label="收款"
                                         allowClear
                                         placeholder="收款"
-                                        value={mobileFilters.isPaid as any}
+                                        value={draft.isPaid as any}
                                         options={[
                                             { value: true, label: '已收款' },
                                             { value: false, label: '未收款' },
                                         ]}
-                                        onChange={(value) => setMobileFilters((prev) => ({ ...prev, isPaid: value }))}
+                                        onChange={(value) => setDraft((prev) => ({ ...prev, isPaid: value }))}
                                         style={{ width: '100%' }}
                                     />
                                 </Col>
-                                <Col span={12}>
-                                    <Select
+                                <Col span={24}>
+                                    <div className="bc-filter-label">收款方式</div>
+                                    <Select aria-label="收款方式"
                                         allowClear
                                         placeholder="收款方式"
-                                        value={mobileFilters.paymentChannel}
+                                        value={draft.paymentChannel}
                                         options={Object.entries(paymentChannelText).map(([value, label]) => ({ value, label }))}
-                                        onChange={(value) => setMobileFilters((prev) => ({ ...prev, paymentChannel: value }))}
+                                        onChange={(value) => setDraft((prev) => ({ ...prev, paymentChannel: value }))}
                                         style={{ width: '100%' }}
                                     />
                                 </Col>
-                                <Col span={12}>
-                                    <Select
+                                <Col span={24}>
+                                    <div className="bc-filter-label">项目</div>
+                                    <Select aria-label="项目"
                                         allowClear
                                         placeholder="项目"
-                                        value={mobileFilters.projectId}
+                                        value={draft.projectId}
                                         options={projectOptions}
-                                        onChange={(value) => setMobileFilters((prev) => ({ ...prev, projectId: value }))}
+                                        onChange={(value) => setDraft((prev) => ({ ...prev, projectId: value }))}
                                         style={{ width: '100%' }}
                                     />
                                 </Col>
-                                <Col span={12}>
-                                    <Select
+                                <Col span={24}>
+                                    <div className="bc-filter-label">渠道</div>
+                                    <Select aria-label="渠道"
                                         allowClear
                                         placeholder="渠道"
-                                        value={mobileFilters.orderSource}
+                                        value={draft.orderSource}
                                         options={orderSourceOptions}
-                                        onChange={(value) => setMobileFilters((prev) => ({ ...prev, orderSource: value }))}
+                                        onChange={(value) => setDraft((prev) => ({ ...prev, orderSource: value }))}
                                         style={{ width: '100%' }}
                                     />
                                 </Col>
-                                <Col span={12}>
-                                    <Input
+                                <Col span={24}>
+                                    <div className="bc-filter-label">客户标识</div>
+                                    <Input aria-label="客户标识"
                                         allowClear
                                         placeholder="客户标识"
-                                        value={mobileFilters.customerGameId}
-                                        onChange={(e) => setMobileFilters((prev) => ({ ...prev, customerGameId: e.target.value }))}
+                                        value={draft.customerGameId}
+                                        onChange={(e) => setDraft((prev) => ({ ...prev, customerGameId: e.target.value }))}
                                     />
                                 </Col>
-                                <Col span={12}>
-                                    <DatePicker
+                                <Col span={24}>
+                                    <div className="bc-filter-label">查询月份</div>
+                                    <DatePicker aria-label="查询月份"
                                         picker="month"
                                         allowClear
                                         placeholder="查询月份"
-                                        value={mobileFilters.orderMonth ? dayjs(mobileFilters.orderMonth, 'YYYY-MM') : undefined}
+                                        value={draft.orderMonth ? dayjs(draft.orderMonth, 'YYYY-MM') : undefined}
                                         style={{ width: '100%' }}
-                                        onChange={(value) => setMobileFilters((prev) => ({
+                                        onChange={(value) => setDraft((prev) => ({
                                             ...prev,
                                             orderMonth: value ? dayjs(value).format('YYYY-MM') : undefined,
                                         }))}
                                     />
                                 </Col>
                             </Row>
-                            <Space style={{ width: '100%', justifyContent: 'space-between' }}>
-                                <Button
-                                    onClick={() => {
-                                        setMobileFilters({});
-                                        void loadMobileOrders(1, {});
-                                    }}
-                                >
-                                    重置
-                                </Button>
-                                <Space>
-                                    <Button onClick={() => void loadMobileOrders(1, mobileFilters)}>筛选</Button>
-                                    {hasOrderPermission('orders:list:create:button') ? (
-                                        <Button type="primary" onClick={() => { setCreatedPayment(null); setCreateOpen(true); }}>
-                                            新建
-                                        </Button>
-                                    ) : null}
-                                </Space>
-                            </Space>
+                            </Drawer>
                         </Space>
                     </Card>
 

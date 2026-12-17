@@ -1,3 +1,6 @@
+import {AppearanceButton, AppearanceProvider} from '@/components/Appearance';
+import { AppstoreOutlined, ShoppingCartOutlined, TeamOutlined, IdcardOutlined, WalletOutlined, GiftOutlined, SettingOutlined } from '@ant-design/icons';
+import {adminMenu} from '@/utils/adminNavigation';
 import type { RuntimeConfig } from '@umijs/max';
 import React from 'react';
 import {Avatar, Badge, Button, Dropdown, Input, List, message, Modal, Popover, Result, Space, Typography, notification, Watermark} from 'antd';
@@ -22,6 +25,7 @@ import { useIsMobile } from '@/utils/useIsMobile';
 import './global.less';
 import { history } from '@umijs/max';
 import { maskPhone } from '@/utils/privacy';
+import { canAccessAdminPortal } from '@/utils/adminAccess';
 import { markRequestErrorNotified, normalizeRequestError } from '@/utils/requestError';
 
 // 后端请求错误由全局入口统一提示。限制同时展示数量，避免历史页面的
@@ -115,10 +119,10 @@ const IcpRecordFooter: React.FC = () => (
 
 export function rootContainer(container: React.ReactNode) {
     return (
-        <>
+        <AppearanceProvider>
             {container}
             <IcpRecordFooter />
-        </>
+        </AppearanceProvider>
     );
 }
 
@@ -299,6 +303,10 @@ export async function getInitialState(): Promise<{
 
         try {
             const userInfo = await getCurrentUser();
+
+            if (!canAccessAdminPortal(userInfo)) {
+                throw new Error('当前账号无管理后台访问权限');
+            }
 
             // （可选）缓存 currentUser
             if (userInfo) localStorage.setItem('currentUser', JSON.stringify(userInfo));
@@ -745,9 +753,18 @@ export const layout: RuntimeConfig['layout'] = (props: any) => {
     return {
         logo: 'https://img.alicdn.com/tfs/TB1YHEpwUT1gK0jSZFhXXaAtVXa-28-27.svg',
         title: '蓝猫陪玩管理系统',
+        layout: 'side',
         collapsible: false,
 
         // ✅ /m/* 仍走纯内容；普通后台页面在移动端保留 ProLayout 顶部菜单入口，避免竖屏无菜单。
+        menuDataRender: isMobileShell ? undefined : (items) => {
+            const icons: Record<string,React.ReactNode> = {
+                'nav-desk': <AppstoreOutlined/>, 'nav-orders': <ShoppingCartOutlined/>,
+                'nav-members': <TeamOutlined/>, 'nav-staff': <IdcardOutlined/>,
+                'nav-funds': <WalletOutlined/>, 'nav-ops': <GiftOutlined/>, 'nav-settings': <SettingOutlined/>,
+            };
+            return adminMenu(items).map(item => ({...item, icon: icons[String(item.key)] || item.icon}));
+        },
         menuRender: isMobileShell ? false : undefined,
         menuHeaderRender: isMobileShell ? false : undefined,
         headerRender: isMobileShell ? false : undefined,
@@ -842,6 +859,7 @@ export const layout: RuntimeConfig['layout'] = (props: any) => {
         },
 
         actionsRender: () => [
+            <AppearanceButton key="appearance" />,
             <Popover
                 key="realtime-popover"
                 trigger="click"
@@ -852,7 +870,7 @@ export const layout: RuntimeConfig['layout'] = (props: any) => {
                     if (open) await loadRealtimeNotifications();
                 }}
                 content={(
-                    <div style={{ width: 360, maxHeight: 460, overflow: 'auto' }}>
+                    <div style={{ width: 'min(360px, calc(100vw - 56px))', maxHeight: 'min(460px, 70dvh)', overflow: 'auto' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
                             <Text strong>实时消息</Text>
                             <Button
@@ -916,26 +934,26 @@ export const layout: RuntimeConfig['layout'] = (props: any) => {
             >
                 <Badge key="realtime-badge" count={realtimeUnreadCount} offset={[-2, 4]}>
                     <Button
-                        key="realtime-notifications"
+                        aria-label="消息中心" key="realtime-notifications"
                         type={realtimeUnreadCount > 0 ? 'primary' : 'text'}
                         icon={<BellOutlined />}
                     >
-                        消息中心
+                        {isMobile ? '消息' : '消息中心'}
                     </Button>
                 </Badge>
             </Popover>,
             <Badge key="announcements-badge" count={forceQueue.length} offset={[-2, 4]}>
                 <Button
-                    key="announcements"
+                    aria-label="公告中心" key="announcements"
                     type={forceQueue.length > 0 ? 'primary' : 'text'}
                     danger={forceQueue.length > 0}
-                    icon={<BellOutlined />}
+                    icon={<InfoCircleFilled />}
                     onClick={async () => {
                         setAnnouncementOpen(true);
                         await loadAnnouncements();
                     }}
                 >
-                    公告中心
+                    {isMobile ? '公告' : '公告中心'}
                 </Button>
             </Badge>,
         ],
@@ -1307,7 +1325,7 @@ export const request: RuntimeConfig['request'] = {
             const headers = { ...(options?.headers || {}) };
 
             if (token && !skipAuthForPublicMenu) headers.Authorization = `Bearer ${token}`;
-            headers['Content-Type'] = headers['Content-Type'] || 'application/json';
+            if (!(options.data instanceof FormData)) headers['Content-Type'] = headers['Content-Type'] || 'application/json';
 
             return { url, options: { ...options, headers } };
         },

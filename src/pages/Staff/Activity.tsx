@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Descriptions, Form, Input, InputNumber, message, Modal, Row, Space, Statistic, Tabs, Tag, Typography } from 'antd';
-import { PageContainer, ProTable } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
+import { PageContainer } from '@ant-design/pro-components';
 import { useAccess, useLocation } from 'umi';
 import dayjs from 'dayjs';
 import { adminGetStaffActivityStats, adminListStaffActivityCharges, adminListStaffLeaves, adminPreviewStaffLeaveRejection, adminRejectStaffLeave, createMyStaffLeave, getMyStaffActivityOverview, listMyStaffActivityCharges, listMyStaffLeaves } from '@/services/api';

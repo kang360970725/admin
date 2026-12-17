@@ -1,3 +1,5 @@
+import { permissionView } from '@/utils/adminNavigation';
+import { recordCards } from '@/utils/recordCards';
 import React, { useState, useEffect } from 'react';
 import { PageContainer } from '@ant-design/pro-components';
 import { Card, Table, Button, Space, message, Modal, Form, Input, Tree, Tag, Typography } from 'antd';
@@ -50,7 +52,7 @@ const RoleManagement: React.FC = () => {
         const isMenu = String(node?.key || '').startsWith('menu:');
         return (
             <Space size={6}>
-                <span>{node.name}</span>
+                <span>{node.displayName || node.name}</span>
                 {isMenu ? <Tag color="blue">目录</Tag> : <Tag>{node.type}</Tag>}
                 {!isMenu ? <Typography.Text type="secondary">{node.key}</Typography.Text> : null}
             </Space>
@@ -65,7 +67,7 @@ const RoleManagement: React.FC = () => {
                 getPermissionTree()
             ]);
             setRoles(rolesRes);
-            setPermissionTree(permissionsRes);
+            setPermissionTree(permissionView(permissionsRes));
         } catch (error) {
             message.error('数据加载失败');
         } finally {
@@ -91,9 +93,17 @@ const RoleManagement: React.FC = () => {
 
     const handleSubmit = async (values: any) => {
         try {
+            const previous = new Set<number>((editingRole?.permissions || [])
+                .filter((p: any) => !p.key.startsWith('menu:')).map((p: any) => Number(p.id)));
+            const changed = !editingRole || selectedPermissions.length !== previous.size ||
+                selectedPermissions.some(id => !previous.has(id));
+            if (changed && [...previous].some(id => !assignablePermissionIds.has(id))) {
+                message.error('原授权中有未加载的权限，已停止保存，请检查原始权限树');
+                return;
+            }
             const data = {
                 ...values,
-                permissionIds: selectedPermissions.filter((id) => assignablePermissionIds.has(Number(id))),
+                ...(changed ? {permissionIds: selectedPermissions.filter(id => assignablePermissionIds.has(id))} : {}),
             };
 
             if (editingRole) {
@@ -185,7 +195,7 @@ const RoleManagement: React.FC = () => {
                 }
             >
                 <Table
-                    columns={columns}
+                    columns={recordCards(columns)}
                     dataSource={roles}
                     rowKey="id"
                     loading={loading}
@@ -233,7 +243,7 @@ const RoleManagement: React.FC = () => {
                             onCheck={(checked: any) => setSelectedPermissions(normalizeCheckedKeys(checked))}
                             titleRender={renderPermissionTitle}
                             showLine
-                            defaultExpandAll
+                            defaultExpandAll={false}
                             fieldNames={{
                                 title: 'name',
                                 key: 'id',

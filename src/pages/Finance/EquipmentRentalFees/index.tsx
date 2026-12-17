@@ -2,7 +2,7 @@ import BillingReview from './BillingReview';
 import React, { useMemo, useRef, useState } from 'react';
 import { Alert, Button, Card, Col, DatePicker, Descriptions, Form, Input, InputNumber, List, Table, message, Modal, Popconfirm, Row, Segmented, Select, Space, Statistic, Tabs, Tag } from 'antd';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
-import { ProTable } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
 import dayjs from 'dayjs';
 import {
   confirmEquipmentRentalBillPaidExternal,

@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { PageContainer, ProTable, type ActionType } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
+import { PageContainer, type ActionType } from '@ant-design/pro-components';
 import { Avatar, Button, Drawer, Empty, Input, message, Select, Space, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { FeedbackTicket, getFeedbackTickets, replyFeedbackTicket, updateFeedbackTicketStatus } from '@/services/api';
@@ -46,7 +47,7 @@ export default function FeedbackPage() {
         <Space direction="vertical" size={2}><Typography.Text type="secondary">{current.ticketNo} · {categories[current.category] || current.category}</Typography.Text><Typography.Paragraph>{current.content}</Typography.Paragraph></Space>
         <div style={{ margin: '20px 0', borderTop: '1px solid #f0f0f0' }} />
         <Space direction="vertical" size={12} style={{ width: '100%' }}>
-          {!current.replies?.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无沟通记录" /> : current.replies.map((item) => <div key={item.id} style={{ padding: 12, borderRadius: 10, background: item.authorType === 'STAFF' ? '#eef4ff' : '#f7f7f7' }}><Space style={{ width: '100%', justifyContent: 'space-between' }}><b>{item.authorType === 'STAFF' ? `客服 · ${item.user?.name || ''}` : `用户 · ${item.user?.name || ''}`}</b><Typography.Text type="secondary">{dayjs(item.createdAt).format('MM-DD HH:mm')}</Typography.Text></Space><div style={{ marginTop: 6, whiteSpace: 'pre-wrap' }}>{item.content}</div></div>)}
+          {!current.replies?.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无沟通记录" /> : current.replies.map((item) => <div key={item.id} style={{ padding: 12, borderRadius: 10, background: item.authorType === 'STAFF' ? 'var(--bc-tint)' : 'var(--bc-soft)' }}><Space style={{ width: '100%', justifyContent: 'space-between' }}><b>{item.authorType === 'STAFF' ? `客服 · ${item.user?.name || ''}` : `用户 · ${item.user?.name || ''}`}</b><Typography.Text type="secondary">{dayjs(item.createdAt).format('MM-DD HH:mm')}</Typography.Text></Space><div style={{ marginTop: 6, whiteSpace: 'pre-wrap' }}>{item.content}</div></div>)}
         </Space>
         {current.status !== 'CLOSED' && <div style={{ marginTop: 24 }}><Input.TextArea rows={4} value={reply} maxLength={2000} showCount onChange={(e) => setReply(e.target.value)} placeholder="回复后用户会在小程序消息中心收到提醒"/><Button block type="primary" loading={loading} onClick={submitReply} style={{ marginTop: 12 }}>回复用户</Button></div>}
       </> : null}

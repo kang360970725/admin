@@ -1,9 +1,12 @@
 import React, { useRef, useState } from 'react';
-import { PageContainer, ProTable, type ActionType } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
+import { PageContainer, type ActionType } from '@ant-design/pro-components';
 import { Button, Form, Input, InputNumber, message, Modal, Space, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useNavigate } from '@umijs/max';
 import { ComplaintWorkOrder, getComplaintWorkOrders, refundComplaintWorkOrder, reviewComplaintWorkOrder } from '@/services/api';
+
+const refundLabel = (value: unknown) => value == null || value === '' || !Number.isFinite(Number(value)) ? '—' : `¥${Number(value).toFixed(2)}`;
 
 const statusMap: Record<string, { text: string; color: string }> = {
   PENDING_REVIEW: { text: '待审核', color: 'gold' },
@@ -103,10 +106,11 @@ const ComplaintOrdersPage: React.FC = () => {
           };
         }}
         columns={[
-          { title: '工单号', dataIndex: 'ticketNo', width: 180 },
+          { title: '关键词', dataIndex: 'keyword', hideInTable: true, fieldProps: { placeholder: '工单号、原因或问题描述' } },
+          { title: '工单号', dataIndex: 'ticketNo', search: false, width: 180 },
           {
             title: '订单号',
-            dataIndex: ['order', 'orderNo'],
+            dataIndex: ['order', 'orderNo'], search: false,
             width: 180,
             render: (_, record) => (
               <Typography.Link onClick={() => navigate(`/orders/${record.orderId}`)}>
@@ -116,10 +120,11 @@ const ComplaintOrdersPage: React.FC = () => {
           },
           { title: '商品', dataIndex: ['order', 'serviceName'], search: false, ellipsis: true, width: 180 },
           { title: '会员', dataIndex: ['order', 'customerName'], search: false, width: 120 },
-          { title: '原因', dataIndex: 'reason', ellipsis: true, width: 180 },
+          { title: '原因', dataIndex: 'reason', search: false, ellipsis: true, width: 180 },
           {
             title: '状态',
             dataIndex: 'status',
+            initialValue: new URLSearchParams(window.location.search).get('queue') === 'PENDING_REVIEW' ? 'PENDING_REVIEW' : undefined,
             valueEnum: Object.fromEntries(Object.entries(statusMap).map(([k, v]) => [k, { text: v.text }])),
             render: (_, record) => <Tag color={statusMap[String(record.status || '')]?.color || 'default'}>{statusMap[String(record.status || '')]?.text || record.status}</Tag>,
             width: 120,
@@ -133,7 +138,7 @@ const ComplaintOrdersPage: React.FC = () => {
           },
           {
             title: '可退款',
-            dataIndex: 'refundSupported',
+            dataIndex: 'refundSupported', search: false,
             width: 120,
             valueEnum: { true: { text: '支持' }, false: { text: '不支持' } },
             render: (_, record) => record.refundSupported ? <Tag color="green">支持</Tag> : <Tag color="red">不支持</Tag>,
@@ -143,14 +148,14 @@ const ComplaintOrdersPage: React.FC = () => {
             dataIndex: 'suggestedRefundAmount',
             search: false,
             width: 120,
-            render: (v) => `¥${Number(v || 0).toFixed(2)}`,
+            render: (_, row) => refundLabel(row.suggestedRefundAmount),
           },
           {
             title: '审核退款',
             dataIndex: 'approvedRefundAmount',
             search: false,
             width: 120,
-            render: (v) => (v == null ? '--' : `¥${Number(v).toFixed(2)}`),
+            render: (_, row) => refundLabel(row.approvedRefundAmount),
           },
           {
             title: '提交时间',

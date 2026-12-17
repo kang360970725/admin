@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { PageContainer, ProTable } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
+import { PageContainer } from '@ant-design/pro-components';
 import {
   Alert,
   Button,

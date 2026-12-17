@@ -133,7 +133,7 @@ export async function transcodeVideoForUpload(
     if (!(data instanceof Uint8Array) || !data.byteLength)
       throw new Error('视频转码结果为空');
     onProgress?.(100);
-    return new File([data], outputName(file.name), { type: 'video/mp4' });
+    return new File([new Uint8Array(data)], outputName(file.name), { type: 'video/mp4' });
   } catch (error: any) {
     if (error?.message?.includes('视频转码')) throw error;
     throw new Error('视频转码失败，请更换视频格式或降低清晰度后重试');

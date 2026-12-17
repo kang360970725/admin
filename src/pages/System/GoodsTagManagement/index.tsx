@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { PageContainer } from '@ant-design/pro-components';
-import { Button, Card, Form, Input, InputNumber, message, Modal, Select, Space, Table, Tag } from 'antd';
+import { RecordTable as Table } from '@/components/RecordTable';
+import { Button, Card, Form, Input, InputNumber, message, Modal, Select, Space, Tag } from 'antd';
 import { getGoodsCategoryTree, getGoodsTagList, upsertGoodsTagList } from '@/services/api';
 
 type CategoryNode = { id: string; name: string; level: 1 | 2 | 3; children?: CategoryNode[] };

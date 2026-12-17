@@ -1,5 +1,6 @@
 import React from 'react';
-import { PageContainer, ProTable, ActionType } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
+import { PageContainer, ActionType } from '@ant-design/pro-components';
 import { Alert, Button, Card, Col, Descriptions, Drawer, Form, Input, InputNumber, message, Modal, Row, Space, Statistic, Switch, Table, Tag, theme } from 'antd';
 import { history, useAccess } from '@umijs/max';
 import { batchReconcileRentalOrders, getRentalOrder, listRentalOrders, previewBatchReconcileRentalOrders, reconcileRentalOrder, settleRentalOrder, voidRentalOrder } from '@/services/api';

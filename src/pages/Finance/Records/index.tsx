@@ -1,7 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Card, DatePicker, Row, Col, Statistic, Select, Space, Tag } from 'antd';
+import { useIsMobile } from '@/utils/useIsMobile';
+import { Button, Card, DatePicker, Row, Col, Statistic, Select, Space, Tag } from 'antd';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
-import { ProTable } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
 import dayjs from 'dayjs';
 import { postFinanceRecordList } from '@/services/api';
 
@@ -10,6 +11,8 @@ const { RangePicker } = DatePicker;
 const money = (v: any) => Number(v ?? 0).toFixed(2);
 
 const FinanceRecordsPage: React.FC = () => {
+    const mobile = useIsMobile();
+    const [expanded, setExpanded] = useState<number[]>([]);
     const actionRef = useRef<ActionType>();
     const [summary, setSummary] = useState<any>({});
 
@@ -218,6 +221,23 @@ const FinanceRecordsPage: React.FC = () => {
         },
     ];
 
+    const primary = new Set(['statsDate', 'orderId', 'paidAmount', 'grossProfitAmount', 'status']);
+    const displayColumns: ProColumns<any>[] = mobile ? [
+        ...columns.map(column => primary.has(String(column.dataIndex)) ? column : {
+            ...column,
+            onCell: (row: any) => ({ style: expanded.includes(row.id) ? {} : { display: 'none' } }),
+        }),
+        {
+            title: '明细', key: 'details', search: false,
+            render: (_, row) => (
+                <Button type="link" aria-expanded={expanded.includes(row.id)}
+                    onClick={() => setExpanded(ids => ids.includes(row.id) ? ids.filter(id => id !== row.id) : [...ids, row.id])}>
+                    {expanded.includes(row.id) ? '收起明细' : '查看全部明细'}
+                </Button>
+            ),
+        },
+    ] : columns;
+
     return (
         <div>
             <Card style={{ marginBottom: 16 }}>
@@ -233,32 +253,32 @@ const FinanceRecordsPage: React.FC = () => {
             </Card>
 
             <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-                <Col xs={24} sm={12} md={8} lg={4}>
+                <Col xs={12} sm={12} md={8} lg={4}>
                     <Card>
                         <Statistic title="订单数" value={summary.orderCount || 0} />
                     </Card>
                 </Col>
-                <Col xs={24} sm={12} md={8} lg={4}>
+                <Col xs={12} sm={12} md={8} lg={4}>
                     <Card>
                         <Statistic title="本期实际收款" value={money(summary.paidAmountTotal)} prefix="¥" />
                     </Card>
                 </Col>
-                <Col xs={24} sm={12} md={8} lg={4}>
+                <Col xs={12} sm={12} md={8} lg={4}>
                     <Card>
                         <Statistic title={`会员充值 · ${summary.rechargeCount || 0}笔`} value={money(summary.rechargeAmountTotal)} prefix="¥" />
                     </Card>
                 </Col>
-                <Col xs={24} sm={12} md={8} lg={4}>
+                <Col xs={12} sm={12} md={8} lg={4}>
                     <Card>
                         <Statistic title={`本期退款 · ${summary.refundCount || 0}笔`} value={money(summary.refundAmountTotal)} prefix="¥" />
                     </Card>
                 </Col>
-                <Col xs={24} sm={12} md={8} lg={4}>
+                <Col xs={12} sm={12} md={8} lg={4}>
                     <Card>
                         <Statistic title="本期净营收" value={money(summary.netRevenueAmountTotal ?? summary.paidAmountTotal)} prefix="¥" />
                     </Card>
                 </Col>
-                <Col xs={24} sm={12} md={8} lg={4}>
+                <Col xs={12} sm={12} md={8} lg={4}>
                     <Card>
                         <Statistic title="履约成本" value={money(summary.fulfillmentCostTotal)} prefix="¥" />
                     </Card>
@@ -268,13 +288,16 @@ const FinanceRecordsPage: React.FC = () => {
             <ProTable<any>
                 rowKey="id"
                 actionRef={actionRef}
-                columns={columns}
-                scroll={{ x: 2600 }}
+                columns={displayColumns}
+                scroll={mobile ? undefined : { x: 2600 }}
+                options={mobile ? false : undefined}
                 search={{
                     labelWidth: 88,
                 }}
                 pagination={{
                     pageSize: 20,
+                    simple: mobile,
+                    showSizeChanger: !mobile,
                 }}
                 request={async (params) => {
                     const [start, end] = dateRange || [];

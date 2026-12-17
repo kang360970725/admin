@@ -34,13 +34,14 @@ const ExperienceSettlementPage: React.FC = () => {
 
             {data && (
                 <Card title="汇总">
-                    <div style={{ display: 'flex', gap: 24, marginBottom: 16 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginBottom: 16 }}>
                         <div>总收入：<b>¥{Number(data.summary?.totalIncome || 0).toFixed(2)}</b></div>
                         <div>俱乐部收入：<b>¥{Number(data.summary?.clubIncome || 0).toFixed(2)}</b></div>
                         <div>应结款：<b>¥{Number(data.summary?.payableToPlayers || 0).toFixed(2)}</b></div>
                     </div>
 
                     <Table
+                        scroll={{ x: 480 }}
                         rowKey="userId"
                         dataSource={data.players || []}
                         pagination={{ pageSize: 10 }}

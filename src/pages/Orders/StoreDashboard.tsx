@@ -1,5 +1,6 @@
 import { PageContainer } from '@ant-design/pro-components';
-import { Alert, Button, Card, Col, DatePicker, Row, Space, Statistic, Table, Typography } from 'antd';
+import { RecordTable as Table } from '@/components/RecordTable';
+import { Alert, Button, Card, Col, DatePicker, Row, Space, Statistic, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { getStoreDashboard } from '@/services/api';

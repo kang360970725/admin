@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
-import { PageContainer, ProTable } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
+import { PageContainer } from '@ant-design/pro-components';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { Tag, message } from 'antd';
 import dayjs from 'dayjs';

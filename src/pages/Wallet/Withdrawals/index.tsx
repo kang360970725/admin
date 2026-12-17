@@ -1,7 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {Alert, Button, message, Tag, Space, Image, Card, Row, Col, Statistic, DatePicker, Popconfirm, Form} from 'antd';
 import type { ActionType } from '@ant-design/pro-components';
-import { ModalForm, ProFormRadio, ProFormTextArea, ProTable } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
+import { ModalForm, ProFormRadio, ProFormTextArea } from '@ant-design/pro-components';
 import { useModel } from '@umijs/max';
 import {
     cancelWithdrawal,

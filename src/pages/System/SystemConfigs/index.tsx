@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Card, Divider, Form, Input, InputNumber, message, Modal, Segmented, Select, Space, Switch, Tag, Typography } from 'antd';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
-import { ProTable } from '@ant-design/pro-components';
+import { AdminTable as ProTable } from '@/components/AdminTable';
 import {
   activateShouqianbaTerminal,
   checkinShouqianbaTerminal,
@@ -554,8 +554,8 @@ const SystemConfigsPage: React.FC = () => {
               maxHeight: 148,
               overflow: 'auto',
               padding: '8px 10px',
-              background: '#fafafa',
-              border: '1px solid #f0f0f0',
+              background: 'var(--bc-soft,#fafafa)',
+              border: '1px solid var(--bc-line)',
               borderRadius: 6,
             }}
           >

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { PageContainer } from '@ant-design/pro-components';
-import { Button, Card, Form, Input, InputNumber, message, Modal, Select, Space, Switch, Table, Tabs, Tag, Upload } from 'antd';
+import { RecordTable as Table } from '@/components/RecordTable';
+import { Button, Card, Form, Input, InputNumber, message, Modal, Select, Space, Switch, Tabs, Tag, Upload } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
 import { Editor, Toolbar } from '@wangeditor/editor-for-react';
 import type { IDomEditor, IEditorConfig, IToolbarConfig } from '@wangeditor/editor';
