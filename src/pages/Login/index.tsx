@@ -556,9 +556,8 @@ export default function LoginPage() {
         .bc-logo{
           width: 44px;
           height: 44px;
-          border-radius: 14px;
-          background: linear-gradient(135deg, rgba(59,130,246,1), rgba(167,139,250,1));
-          box-shadow: 0 18px 40px rgba(59,130,246,0.25);
+          flex: none;
+          background: url('/bluecat.svg') center / contain no-repeat;
         }
         .bc-title{
           color: rgba(255,255,255,0.92);
@@ -664,9 +663,8 @@ export default function LoginPage() {
           .bc-m-logo{
             width: 54px;
             height: 54px;
-            border-radius: 18px;
-            background: linear-gradient(135deg, rgba(56,189,248,1), rgba(167,139,250,1));
-            box-shadow: 0 22px 60px rgba(56,189,248,0.16);
+            flex: none;
+            background: url('/bluecat.svg') center / contain no-repeat;
           }
           .bc-m-title{
             margin-top: 10px;

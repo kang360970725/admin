@@ -751,7 +751,7 @@ export const layout: RuntimeConfig['layout'] = (props: any) => {
     }, [isDevEnv]);
 
     return {
-        logo: 'https://img.alicdn.com/tfs/TB1YHEpwUT1gK0jSZFhXXaAtVXa-28-27.svg',
+        logo: '/bluecat.svg',
         title: '蓝猫陪玩管理系统',
         layout: 'side',
         collapsible: false,

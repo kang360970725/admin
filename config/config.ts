@@ -59,7 +59,11 @@ const appBuildId = process.env.APP_BUILD_ID || manifest.buildId || `${currentEnv
 
 export default defineConfig({
   title: config.APP_NAME, // ✅ 浏览器 Tab 标题
-  links: [{ rel: 'icon', href: '/favicon.ico' }],
+  links: [
+    { rel: 'icon', href: '/favicon.ico?v=bluecat1' },
+    { rel: 'icon', type: 'image/svg+xml', sizes: 'any', href: '/bluecat.svg' },
+    { rel: 'apple-touch-icon', sizes: '180x180', href: '/bluecat-touch.png' },
+  ],
 
   // 运行时定义环境变量
   define: {
