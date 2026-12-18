@@ -1,4 +1,4 @@
-import {AppearanceButton, AppearanceProvider} from '@/components/Appearance';
+import {AppearanceButton, AppearanceProvider, BlueCatLogo} from '@/components/Appearance';
 import { CustomerServiceOutlined, SafetyCertificateOutlined, AccountBookOutlined, ShopOutlined, MobileOutlined, AppstoreOutlined, ShoppingCartOutlined, TeamOutlined, IdcardOutlined, WalletOutlined, GiftOutlined, SettingOutlined } from '@ant-design/icons';
 import {adminMenu} from '@/utils/adminNavigation';
 import type { RuntimeConfig } from '@umijs/max';
@@ -751,7 +751,7 @@ export const layout: RuntimeConfig['layout'] = (props: any) => {
     }, [isDevEnv]);
 
     return {
-        logo: '/bluecat.svg',
+        logo: <BlueCatLogo/>,
         title: '蓝猫陪玩管理系统',
         layout: 'side',
         collapsible: false,

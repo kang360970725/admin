@@ -1,3 +1,4 @@
+import {BlueCatLogo} from '@/components/Appearance';
 import React, {useEffect, useRef, useState} from 'react';
 import {LockOutlined, UserOutlined} from '@ant-design/icons';
 import {LoginForm, ProFormText} from '@ant-design/pro-components';
@@ -300,7 +301,7 @@ export default function LoginPage() {
             <div className="bc-shell">
                 <div className="bc-card">
                     <div className="bc-head">
-                        <div className="bc-logo" aria-hidden/>
+                        <BlueCatLogo className="bc-logo"/>
                         <div>
                             <div className="bc-title">蓝猫陪玩管理系统</div>
                             <div className="bc-sub">后台管理登录 · BlueCat Console</div>
@@ -377,7 +378,7 @@ export default function LoginPage() {
                 {/* 移动端：顶部信息 + 轻卡片（避免显示不全） */}
                 <div className="bc-mobile">
                     <div className="bc-m-top">
-                        <div className="bc-m-logo" aria-hidden/>
+                        <BlueCatLogo className="bc-m-logo"/>
                         <div className="bc-m-title">蓝猫陪玩</div>
                         <div className="bc-m-sub">移动端快捷登录</div>
                     </div>
@@ -557,7 +558,6 @@ export default function LoginPage() {
           width: 44px;
           height: 44px;
           flex: none;
-          background: url('/bluecat.svg') center / contain no-repeat;
         }
         .bc-title{
           color: rgba(255,255,255,0.92);
@@ -664,7 +664,6 @@ export default function LoginPage() {
             width: 54px;
             height: 54px;
             flex: none;
-            background: url('/bluecat.svg') center / contain no-repeat;
           }
           .bc-m-title{
             margin-top: 10px;

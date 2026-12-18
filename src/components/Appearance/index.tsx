@@ -15,6 +15,7 @@ import React, {
   useMemo,
   useState,
 } from "react";
+import { mascotSvg } from "./mascot";
 import type { Mode, Preference } from "./palette";
 import {
   defaults,
@@ -24,6 +25,21 @@ import {
   storageKey,
 } from "./palette";
 import "./style.less";
+const Brand = createContext("/bluecat.svg");
+export function BlueCatLogo({ className }: { className?: string }) {
+  return (
+    <img
+      src={useContext(Brand)}
+      className={className}
+      width={32}
+      height={32}
+      alt="蓝猫"
+      draggable={false}
+    />
+  );
+}
+const svgUrl = (svg: string) =>
+  "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 const Open = createContext(() => {});
 export function AppearanceButton() {
   const open = useContext(Open);
@@ -105,13 +121,26 @@ export function AppearanceProvider({
     }
   };
   const enabled = !standalone(path),
-    dark =
-      enabled &&
-      (preference.mode === "system" ? night : preference.mode === "dark");
+    brandDark =
+      preference.mode === "system" ? night : preference.mode === "dark",
+    dark = enabled && brandDark;
   const colors = useMemo(
     () => palette(preference.color, dark),
     [preference.color, dark]
   );
+  const brand = useMemo(
+    () => ({
+      logo: svgUrl(mascotSvg(colors, brandDark)),
+      tab: svgUrl(mascotSvg(colors, brandDark, true)),
+    }),
+    [colors, brandDark]
+  );
+  useLayoutEffect(() => {
+    const icon = document.querySelector<HTMLLinkElement>(
+      'link[rel="icon"][type="image/svg+xml"]'
+    );
+    if (icon) icon.href = brand.tab;
+  }, [brand.tab]);
   const config = useMemo(
     () =>
       enabled
@@ -157,7 +186,7 @@ export function AppearanceProvider({
   return (
     <ConfigProvider theme={config}>
       <Open.Provider value={() => toggle(true)}>
-        {children}
+        <Brand.Provider value={brand.logo}>{children}</Brand.Provider>
         {enabled && path.startsWith("/m/") && (
           <div className="bc-mobile-theme">
             <AppearanceButton />
@@ -176,10 +205,17 @@ export function AppearanceProvider({
           }
         >
           <div className="bc-sample">
+            <img
+              src={brand.logo}
+              width={48}
+              height={48}
+              alt=""
+              style={{ float: "left", marginRight: 12 }}
+            />
             <span>蓝猫俱乐部</span>
             <strong>经营总览</strong>
             <div>
-              {[18, 30, 24, 39, 32, 47, 56].map((v, i) => (
+              {[18, 30, 24, 39].map((v, i) => (
                 <i style={{ height: v }} key={i} />
               ))}
             </div>

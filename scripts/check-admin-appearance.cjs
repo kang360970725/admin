@@ -32,6 +32,20 @@ for (const mode of ["light", "dark", "system"]) {
   );
 }
 const colors = presets.map(([, hex]) => hex);
+const { mascotSvg } = load("src/components/Appearance/mascot.ts");
+for (const hex of [...colors, "#abcdef", "#000000", "#ffffff"]) {
+  const day = palette(hex, false);
+  const logo = mascotSvg(day, false);
+  assert(logo.includes(day.primary));
+  assert.notEqual(logo, mascotSvg(palette(hex, true), true));
+  assert.notEqual(logo, mascotSvg(day, false, true));
+}
+for (const [name, small] of [["bluecat", false], ["bluecat-tab", true]]) {
+  assert.equal(
+    fs.readFileSync("public/" + name + ".svg", "utf8").trim(),
+    mascotSvg(palette(defaults.color, false), false, small)
+  );
+}
 for (let r = 0; r <= 255; r += 17)
   for (let g = 0; g <= 255; g += 17)
     for (let b = 0; b <= 255; b += 17) {
