@@ -50,6 +50,7 @@ type Row = {
   evidence?: "reference" | "amountTime";
 };
 type Totals = {
+  syncMode?: "off" | "preview" | "import";
   count: number;
   gross: number;
   refund: number;
@@ -207,6 +208,47 @@ export default function Statement() {
       setBusy(false);
     }
   };
+  const mode = data?.syncMode;
+  async function sync() {
+    if (!mode || mode === "off" || busy) return;
+    setBusy(true);
+    try {
+      const r = await financePost<{
+        day: string;
+        count: number;
+        added: number;
+        net: number | null;
+        trial?: Preview["trial"];
+      }>("sqb/sync", { day, mode });
+      refresh();
+      Modal.info({
+        title: r.day + (r.added ? " 已同步" : " 核对结果"),
+        content: (
+          <>
+            {r.count} 笔 ·{" "}
+            {r.added
+              ? "新增 " + r.added + " 笔"
+              : r.net === null
+              ? "已全部导入"
+              : "仅试算，未入账"}
+            {r.net !== null && <p>账单净收 ¥{money(r.net)}</p>}
+            {r.trial && (
+              <p>
+                系统 {r.trial.systemCount} 笔 · 净差 ¥
+                {money(r.trial.difference)} · 待确认 {r.trial.candidates} 笔
+              </p>
+            )}
+          </>
+        ),
+        okText: "知道了",
+      });
+    } catch (e) {
+      message.error(errorText(e));
+      refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
   async function review(undo?: number) {
     if (!active || busy) return;
     setBusy(true);
@@ -246,6 +288,7 @@ export default function Statement() {
         </div>
         <Space wrap>
           <DatePicker
+            disabled={busy}
             value={dayjs(day)}
             allowClear={false}
             inputReadOnly
@@ -261,6 +304,23 @@ export default function Statement() {
             icon={<ReloadOutlined />}
             onClick={refresh}
           />
+          {manage && mode && mode !== "off" && (
+            <Popconfirm
+              title={
+                mode === "preview"
+                  ? "从收钱吧抓取并试算？"
+                  : "抓取并导入 " + day + " 的完整流水？"
+              }
+              description="仅支持近七个已结束交易日，昨日流水于北京时间 15 点后可用。"
+              onConfirm={sync}
+              okText="继续"
+              cancelText="取消"
+            >
+              <Button disabled={busy || day >= today()}>
+                {mode === "preview" ? "抓取试算" : "同步收钱吧"}
+              </Button>
+            </Popconfirm>
+          )}
           {manage && (
             <Button
               type="primary"
@@ -288,6 +348,26 @@ export default function Statement() {
           />
         </Space>
       </header>
+      {manage && mode && mode !== "off" && (
+        <p>
+          云端采集 ·{" "}
+          {mode === "preview"
+            ? "仅试算，不写入账单"
+            : "导入模式，已有日账不会覆盖"}
+          　
+          <Button
+            type="link"
+            disabled={busy}
+            onClick={() => {
+              setDay(dayjs(today()).subtract(1, "day").format("YYYY-MM-DD"));
+              pick("issues");
+              setQ("");
+            }}
+          >
+            查看昨日
+          </Button>
+        </p>
+      )}
       {!data ? (
         placeholder
       ) : (

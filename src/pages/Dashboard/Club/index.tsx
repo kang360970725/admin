@@ -100,6 +100,7 @@ function Live({ d }: { d: ClubReport }) {
   );
 }
 function Funds({ f }: { f: ClubReport["funds"] }) {
+  const { canReconcileSqb } = useAccess();
   const [mask, set] = useState(
     () => sessionStorage.getItem("club:masked") === "yes"
   );
@@ -154,6 +155,7 @@ function Funds({ f }: { f: ClubReport["funds"] }) {
             f.check.different +
             " 天有差异"
           : "本月日对账尚未接入"}
+        {canReconcileSqb && <Link to="/finance/sqb">　逐笔对账 →</Link>}
       </small>
     </section>
   );

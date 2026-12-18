@@ -4078,8 +4078,8 @@ export function getStoreDashboard(date: string) {
     });
 }
 
-export const financePost = <T = unknown>(path: 'operations' | 'expenses/list' | 'expenses/create' | 'expenses/void' | 'operations/daily' | 'sqb/list' | 'sqb/review' | 'sqb/import', data: object) =>
-    request<T>(`${API_BASE}/finance/${path}`, { method: 'POST', data });
+export const financePost = <T = unknown>(path: 'operations' | 'expenses/list' | 'expenses/create' | 'expenses/void' | 'operations/daily' | 'sqb/list' | 'sqb/review' | 'sqb/import' | 'sqb/sync', data: object) =>
+    request<T>(`${API_BASE}/finance/${path}`, { method: 'POST', data, ...(path === 'sqb/sync' ? { timeout: 195000 } : {}) });
 
 export type ClubPeriod = 'day' | 'week' | 'month';
 export type ClubRank = { name: string; count: number };
