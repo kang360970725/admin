@@ -33,7 +33,48 @@ const { clearMenuItem } = require("@ant-design/pro-layout/lib/utils/utils");
 const before = clearMenuItem(getMenuData(routes).menuData),
   after = getMenuData(routes, undefined, undefined, adminMenu).menuData;
 assert.deepEqual(leaves(after), leaves(before));
-assert.equal(after.length, 7);
+assert.equal(after.length, 13);
+for (const group of after) {
+  assert(group.children?.length, group.path);
+  assert(
+    group.children.every((item) => !item.children?.length),
+    group.path
+  );
+}
+for (const [route, key, group] of [
+  ["/orders/complaints", "orders:complaints:page", "support"],
+  ["/wallet/pending-bills", "finance:equipment-rental-fees:page", "bills"],
+  [
+    "/wallet/deposit-reconciliation",
+    "wallet:deposit-reconciliation:page",
+    "bills",
+  ],
+  ["/membership/member-recharges", "wallet:member-recharges:page", "members"],
+  ["/goods/list", "system:game-project:page", "goods"],
+  ["/staff/workbench", "staff:workbench:page", "personal"],
+  ["/merchant-business/rental-orders", "rental-orders:page", "rental"],
+  ["/miniapp-config/home", "miniapp:home:page", "mini"],
+]) {
+  assert(
+    after
+      .find((g) => g.path === "/nav-" + group)
+      ?.children.some((item) => item.path === route),
+    route
+  );
+  assert.equal(
+    permissionView([{ id: 1, key, name: route }])[0].id,
+    "nav:" + group
+  );
+}
+assert.deepEqual(
+  adminMenu([
+    {
+      path: "/goods",
+      children: [{ name: "商品", path: "/goods/list", unaccessible: true }],
+    },
+  ]),
+  []
+);
 assert(!leaves(after).some((p) => p.startsWith("/finance/")));
 assert(leaves(after).includes("/wallet/pending-bills"));
 const permissions = [
@@ -86,10 +127,22 @@ console.log(
   leaves(after).length,
   "visible routes."
 );
-assert(leaves(after).includes('/club'));
-for (const [roleName,permissions,allowed] of [
-  ['店长',[],true],['STORE_MANAGER',[],true],['SUPER_ADMIN',[],true],
-  ['ADMIN',['finance:dashboard:view'],false],['ADMIN',['performance:club:view'],true],
-  ['STAFF',[],false]
-]) assert.equal(access({currentUser:{roleName,permissions}}).canViewClub,allowed);
-assert.equal(permissionView([{id:987,name:'经营总览',key:'performance:club:view'}])[0].id,'nav:desk');
+assert(leaves(after).includes("/club"));
+for (const [roleName, permissions, allowed] of [
+  ["店长", [], true],
+  ["STORE_MANAGER", [], true],
+  ["SUPER_ADMIN", [], true],
+  ["ADMIN", ["finance:dashboard:view"], false],
+  ["ADMIN", ["performance:club:view"], true],
+  ["STAFF", [], false],
+])
+  assert.equal(
+    access({ currentUser: { roleName, permissions } }).canViewClub,
+    allowed
+  );
+assert.equal(
+  permissionView([
+    { id: 987, name: "经营总览", key: "performance:club:view" },
+  ])[0].id,
+  "nav:desk"
+);

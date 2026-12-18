@@ -1,5 +1,5 @@
 import {AppearanceButton, AppearanceProvider} from '@/components/Appearance';
-import { AppstoreOutlined, ShoppingCartOutlined, TeamOutlined, IdcardOutlined, WalletOutlined, GiftOutlined, SettingOutlined } from '@ant-design/icons';
+import { CustomerServiceOutlined, SafetyCertificateOutlined, AccountBookOutlined, ShopOutlined, MobileOutlined, AppstoreOutlined, ShoppingCartOutlined, TeamOutlined, IdcardOutlined, WalletOutlined, GiftOutlined, SettingOutlined } from '@ant-design/icons';
 import {adminMenu} from '@/utils/adminNavigation';
 import type { RuntimeConfig } from '@umijs/max';
 import React from 'react';
@@ -759,9 +759,19 @@ export const layout: RuntimeConfig['layout'] = (props: any) => {
         // ✅ /m/* 仍走纯内容；普通后台页面在移动端保留 ProLayout 顶部菜单入口，避免竖屏无菜单。
         menuDataRender: isMobileShell ? undefined : (items) => {
             const icons: Record<string,React.ReactNode> = {
-                'nav-desk': <AppstoreOutlined/>, 'nav-orders': <ShoppingCartOutlined/>,
-                'nav-members': <TeamOutlined/>, 'nav-staff': <IdcardOutlined/>,
-                'nav-funds': <WalletOutlined/>, 'nav-ops': <GiftOutlined/>, 'nav-settings': <SettingOutlined/>,
+                'nav-desk': <AppstoreOutlined/>,
+                'nav-orders': <ShoppingCartOutlined/>,
+                'nav-support': <CustomerServiceOutlined/>,
+                'nav-rental': <SafetyCertificateOutlined/>,
+                'nav-members': <TeamOutlined/>,
+                'nav-personal': <UserOutlined/>,
+                'nav-staff': <IdcardOutlined/>,
+                'nav-funds': <WalletOutlined/>,
+                'nav-bills': <AccountBookOutlined/>,
+                'nav-goods': <ShopOutlined/>,
+                'nav-ops': <GiftOutlined/>,
+                'nav-mini': <MobileOutlined/>,
+                'nav-settings': <SettingOutlined/>,
             };
             return adminMenu(items).map(item => ({...item, icon: icons[String(item.key)] || item.icon}));
         },

@@ -45,7 +45,9 @@ type Row = {
   receipt?: Order;
   status: string;
   decision?: { reason: string; operatorId: number; id: number };
-  candidates?: Order[];
+  candidates?: (Order & { delay?: number; shared?: boolean })[];
+  candidateCount?: number;
+  evidence?: "reference" | "amountTime";
 };
 type Totals = {
   count: number;
@@ -56,6 +58,19 @@ type Totals = {
 };
 type Preview = Totals & {
   token: string;
+  trial?: {
+    systemCount: number;
+    systemNet: number;
+    difference: number;
+    matched: number;
+    candidates: number;
+    ambiguous: number;
+    billOnly: number;
+    systemOnly: number;
+    amount: number;
+  };
+  verified?: boolean;
+  settlement?: number | null;
   duplicates: number;
   skipped: number;
   days: string[];
@@ -152,6 +167,11 @@ export default function Statement() {
           r.receipt?.staff,
           ...(r.receipt?.refs || []),
           ...(r.bill?.refs || []),
+          ...(r.candidates || []).flatMap((c) => [
+            c.serial,
+            c.staff,
+            ...c.refs,
+          ]),
         ]
           .join(" ")
           .toLowerCase()
@@ -385,6 +405,13 @@ export default function Statement() {
                   </Tag>
                   {(r.bill || r.receipt)?.time.slice(11)}
                   <small>{ref(r)}</small>
+                  {r.status === "candidate" && (
+                    <small>
+                      {r.evidence === "reference" ? "流水号冲突" : "同额候选"} ·{" "}
+                      {r.candidateCount ?? r.candidates?.length} 笔
+                      {r.candidates?.some((c) => c.shared) && " · 多笔争用"}
+                    </small>
+                  )}
                 </div>
                 <div>
                   系统订单<b>{r.receipt?.serial || "—"}</b>
@@ -443,6 +470,38 @@ export default function Statement() {
               新增收款 ¥{money(preview.gross)}　退款 ¥{money(preview.refund)}
               　手续费 ¥{money(preview.fee)}
             </p>
+            {preview.verified && (
+              <p>原表汇总校验通过 · 全表结算 ¥{amount(preview.settlement)}</p>
+            )}
+            {preview.trial && (
+              <Alert
+                type={preview.trial.systemCount ? "info" : "warning"}
+                showIcon
+                message={
+                  preview.trial.systemCount
+                    ? "整份文件与当天系统流水试算（不含人工处理）"
+                    : "当天系统没有可核对的流水，请检查日期与数据环境"
+                }
+                description={
+                  preview.trial.systemCount ? (
+                    <>
+                      系统 {preview.trial.systemCount} 笔 · 净收 ¥
+                      {money(preview.trial.systemNet)} · 净差 ¥
+                      {money(preview.trial.difference)}
+                      <br />
+                      匹配 {preview.trial.matched} · 待确认{" "}
+                      {preview.trial.candidates}（其中多笔冲突{" "}
+                      {preview.trial.ambiguous}）<br />
+                      金额不符 {preview.trial.amount} · 仅账单{" "}
+                      {preview.trial.billOnly} · 仅系统{" "}
+                      {preview.trial.systemOnly}
+                    </>
+                  ) : (
+                    "缺少系统流水时无法判断是否漏单。"
+                  )
+                }
+              />
+            )}
             {preview.sample.map((l) => (
               <p key={l.key} style={{ overflowWrap: "anywhere" }}>
                 {l.time}　{money(l.cents)} 元<br />
@@ -485,10 +544,38 @@ export default function Statement() {
                   ].join(" · ")
                 : "尚未关联"}
             </p>
+            {!!active.candidates?.length && (
+              <Alert
+                type="info"
+                message={
+                  active.evidence === "reference"
+                    ? "流水号存在多个关联，请人工核实"
+                    : "前后 30 分钟同额候选，按时间差排序。时间接近不能证明是同一笔。"
+                }
+                description={
+                  (active.candidateCount || 0) > 10
+                    ? "仅显示最近 10 笔，可在下方搜索当天订单"
+                    : undefined
+                }
+              />
+            )}
             {active.candidates?.map((c) => (
               <p key={c.id}>
                 {c.time.startsWith(day) ? "候选" : "跨日候选"} · {c.serial} ·{" "}
-                {c.time} · ¥{money(c.cents)}{" "}
+                {c.time} · ¥{money(c.cents)} · {c.staff || "经手人未知"}{" "}
+                {c.delay != null && (
+                  <Tag>
+                    {c.delay === 0
+                      ? "同时"
+                      : "系统" +
+                        (c.delay > 0 ? "晚" : "早") +
+                        Math.floor(Math.abs(c.delay) / 60) +
+                        "分" +
+                        (Math.abs(c.delay) % 60) +
+                        "秒"}
+                  </Tag>
+                )}
+                {c.shared && <Tag color="orange">多笔争用</Tag>}
                 {manage && candidates.some((x) => x.id === c.id) && (
                   <Button type="link" onClick={() => setOrder(c.id)}>
                     选用

@@ -204,7 +204,6 @@ export default function CSWorkbenchPage() {
     const [couponOptions, setCouponOptions] = useState<Array<{ label: string; value: number }>>([]);
 
     const lastFetchRef = useRef<string>('');
-    const now = useMemo(() => dayjs(), []);
 
     const statusFilter = useMemo(() => {
         if (tab === 'create') return undefined;
@@ -444,8 +443,6 @@ export default function CSWorkbenchPage() {
 
         // 创建表单默认值（减少手机端输入）
         createForm.setFieldsValue({
-            orderTime: now,
-            paymentTime: now,
             receivableAmount: 0,
             paidAmount: 0,
             settlementAmount: 0,
@@ -663,8 +660,8 @@ export default function CSWorkbenchPage() {
                 customerOriginalIdentifier: customerId || undefined,
                 customerGameId: customerIdentifierType === 'GAME_ID' ? (customerId || undefined) : undefined,
 
-                orderTime: values.orderTime ? dayjs(values.orderTime).toISOString() : now.toISOString(),
-                paymentTime: values.paymentTime ? dayjs(values.paymentTime).toISOString() : now.toISOString(),
+                orderTime: values.orderTime ? dayjs(values.orderTime).toISOString() : undefined,
+                paymentTime: values.paymentTime ? dayjs(values.paymentTime).toISOString() : undefined,
                 inviter: isRenewal ? undefined : (values.inviter?.trim() || undefined),
                 csRate: values.csRate != null && values.csRate !== '' ? Number(values.csRate) : undefined,
                 inviteRate: isRenewal ? 0 : (values.inviteRate != null && values.inviteRate !== '' ? Number(values.inviteRate) : undefined),
@@ -1215,8 +1212,6 @@ export default function CSWorkbenchPage() {
                                 onClick={() => {
                                     createForm.resetFields();
                                     createForm.setFieldsValue({
-                                        orderTime: now,
-                                        paymentTime: now,
                                         receivableAmount: 0,
                                         paidAmount: 0,
                                         settlementAmount: 0,

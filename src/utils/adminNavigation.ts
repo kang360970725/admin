@@ -1,41 +1,58 @@
-import type { MenuDataItem as Item } from '@ant-design/pro-components';
+import type { MenuDataItem as Item } from "@ant-design/pro-components";
 // Navigation is a presentation of the existing routes and permission IDs.
 // Group keys are never roles, persisted parent IDs, or authorization rules.
 export const sections = [
   {
     id: "desk",
-    name: "工作台",
+    name: "经营看板",
     paths: [
       "/club",
       "/welcome",
-      "/workbench",
-      "/staff/workbench",
       "/orders/store-dashboard",
       "/performance/dashboard",
+      "/performance/leaderboard",
     ],
-    keys: [
-      "service:online-board:",
-      "orders:workbench:",
-      "staff:workbench:",
-      "performance:club:",
-      "performance:dashboard:",
-      "orders:store-dashboard:",
-    ],
+    keys: ["performance:", "orders:store-dashboard:"],
   },
   {
     id: "orders",
-    name: "订单中心",
-    paths: ["/orders", "/merchant-business"],
+    name: "订单管理",
+    paths: [
+      "/orders",
+      "/orders/reviews",
+      "/orders/renewal-leaderboard",
+      "/orders/archive-instructions",
+    ],
+    keys: ["orders:"],
+  },
+  {
+    id: "support",
+    name: "客服与售后",
+    paths: [
+      "/workbench",
+      "/orders/complaints",
+      "/orders/feedback",
+      "/system/duty-cs",
+    ],
     keys: [
-      "orders:",
-      "service:feedback:",
-      "rental-orders:",
-      "users:staff-rental-risk:",
+      "orders:workbench:",
+      "orders:complaints:",
+      "service:",
+      "system:duty-cs:",
     ],
   },
   {
+    id: "rental",
+    name: "租号业务",
+    paths: [
+      "/merchant-business/rental-orders",
+      "/merchant-business/rental-risk",
+    ],
+    keys: ["rental-orders:", "users:staff-rental-risk:"],
+  },
+  {
     id: "members",
-    name: "客户中心",
+    name: "会员管理",
     paths: ["/membership"],
     keys: [
       "users:member:",
@@ -45,17 +62,29 @@ export const sections = [
     ],
   },
   {
-    id: "staff",
-    name: "服务者中心",
+    id: "personal",
+    name: "我的服务",
     paths: [
-      "/staff",
-      "/users",
+      "/staff/workbench",
+      "/staff/my-orders",
+      "/staff/leave",
+      "/staff/my-card",
+      "/staff/questionnaires",
+    ],
+    keys: ["staff:"],
+  },
+  {
+    id: "staff",
+    name: "服务者管理",
+    paths: [
+      "/users/staff",
+      "/users/staff-cards",
+      "/users/staff-leaves",
+      "/users/excellent-staff",
       "/staff-ratings",
-      "/performance/leaderboard",
       "/penalties",
     ],
     keys: [
-      "staff:",
       "users:staff:",
       "users:excellent-staff:",
       "staff-ratings:",
@@ -64,49 +93,78 @@ export const sections = [
   },
   {
     id: "funds",
-    name: "资金与结算",
-    paths: ["/wallet"],
+    name: "钱包与提现",
+    paths: ["/wallet/overview", "/wallet/transactions", "/wallet/withdrawals"],
+    keys: ["wallet:"],
+  },
+  {
+    id: "bills",
+    name: "账单与核算",
+    paths: [
+      "/wallet/pending-bills",
+      "/wallet/deposit-reconciliation",
+      "/wallet/replay-preview",
+      "/settlements",
+    ],
     keys: [
       "finance:offline-fees:",
       "finance:equipment-rental-fees:",
-      "wallet:",
+      "wallet:deposit-reconciliation:",
+      "wallet:replay-preview:",
       "settlements:",
     ],
   },
   {
+    id: "goods",
+    name: "商品管理",
+    paths: ["/goods"],
+    keys: ["system:game-project:"],
+  },
+  {
     id: "ops",
-    name: "运营中心",
-    paths: ["/ops", "/goods"],
-    keys: [
-      "live-tournament:",
-      "marketing:",
-      "ops:",
-      "chest:",
-      "coupons:",
-      "system:game-project:",
-    ],
+    name: "活动与赛事",
+    paths: ["/ops"],
+    keys: ["live-tournament:", "marketing:", "ops:", "chest:", "coupons:"],
+  },
+  {
+    id: "mini",
+    name: "小程序配置",
+    paths: ["/miniapp-config"],
+    keys: ["miniapp:"],
   },
   {
     id: "settings",
-    name: "系统设置",
-    paths: ["/system", "/miniapp-config", "/user-logs", "/users/internal"],
-    keys: ["system:", "miniapp:", "users:internal:"],
+    name: "系统与权限",
+    paths: ["/users/internal", "/system", "/user-logs"],
+    keys: ["system:", "users:internal:"],
   },
 ] as const;
-const nested: Record<string, string> = {
-  "/merchant-business": "商行业务",
-  "/goods": "商品管理",
-  "/miniapp-config": "小程序配置",
-  "/system/notification-test-push": "测试工具",
-  "/system/wechat-binding-test": "测试工具",
-  "/staff/my-orders": "我的服务",
-  "/staff/leave": "我的服务",
-  "/staff/questionnaires": "我的服务",
-  "/staff/my-card": "我的服务",
-  "/wallet/deposit-reconciliation": "核算工具",
-  "/wallet/replay-preview": "核算工具",
-  "/orders/renewal-leaderboard": "订单分析",
-  "/orders/reviews": "订单分析",
+
+// A specific route or permission takes precedence over a broader module prefix.
+function sectionFor(value: string, field: "paths" | "keys") {
+  let best = -1,
+    length = 0;
+  sections.forEach((section, index) => {
+    for (const prefix of section[field]) {
+      if (
+        prefix.length > length &&
+        (field === "paths" ? belongs(value, prefix) : value.startsWith(prefix))
+      ) {
+        best = index;
+        length = prefix.length;
+      }
+    }
+  });
+  return best;
+}
+const pageLabels: Record<string, string> = {
+  "/welcome": "首页",
+  "/membership/members": "会员列表",
+  "/users/staff": "服务者列表",
+  "/goods/categories": "商品分类",
+  "/goods/tags": "商品标签",
+  "/miniapp-config/home": "小程序首页",
+  "/wallet/transactions": "钱包流水",
 };
 const belongs = (path: string, prefix: string) =>
   path === prefix || path.startsWith(prefix + "/");
@@ -154,35 +212,24 @@ export function adminMenu(items: Item[]): Item[] {
   const rest: Item[] = [];
   for (const item of leaves) {
     const path = item.path!;
-    const index = sections.findIndex((s) => s.paths.some((p) => path === p));
-    const target =
-      index >= 0
-        ? index
-        : sections.findIndex((s) => s.paths.some((p) => belongs(path, p)));
+    const target = sectionFor(path, "paths");
     if (target < 0) {
       rest.push(item);
       continue;
     }
     const root = groups[target];
-    const name =
-      nested[path] ||
-      Object.entries(nested).find(([p]) => belongs(path, p))?.[1];
-    let parent = root.children;
-    if (name) {
-      let sub = parent.find((n) => n.name === name && n.children);
-      if (!sub) {
-        sub = { name, path: root.path + "-" + parent.length, children: [] };
-        parent.push(sub);
-      }
-      parent = sub.children!;
-    }
-    parent.push({
+    root.children.push({
       ...item,
-      name: path === "/welcome" ? "首页" : item.name,
+      name: pageLabels[path] || item.name,
       icon: undefined,
       children: undefined,
       routes: undefined,
     });
+  }
+  for (const [i, group] of groups.entries()) {
+    const rank = (item: Item) =>
+      sections[i].paths.findIndex((p) => belongs(item.path!, p));
+    group.children.sort((a, b) => rank(a) - rank(b));
   }
   return [...groups.filter((g) => g.children.length), ...rest];
 }
@@ -196,7 +243,7 @@ type Permission = {
 };
 const feeNames: Record<string, string> = {
   "performance:dashboard:view": "业绩看板与陪玩竞技榜",
-  "orders:list:page": "订单列表、评价与续单榜单",
+  "orders:list:page": "订单列表、评价与续单榜单（含客诉与反馈）",
   "staff:workbench:page": "服务者工作台与请假报备",
   "finance:offline-fees:page": "待结账单 · 线下费用",
   "finance:equipment-rental-fees:page": "待结账单 · 设备租赁费",
@@ -220,9 +267,7 @@ export function permissionView(nodes: Permission[]) {
       node.children?.forEach(visit);
       return;
     }
-    const idx = sections.findIndex((s) =>
-      s.keys.some((k) => node.key.startsWith(k))
-    );
+    const idx = sectionFor(node.key, "keys");
     const group =
       idx >= 0
         ? idx

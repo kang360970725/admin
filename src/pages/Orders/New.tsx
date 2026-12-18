@@ -1,5 +1,5 @@
 // src/pages/Orders/New.tsx
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { PageContainer } from '@ant-design/pro-components';
 import { Card, Checkbox, Form, Input, InputNumber, Select, DatePicker, Button, Row, Col, Space, message, Radio } from 'antd';
 import dayjs from 'dayjs';
@@ -35,7 +35,6 @@ const NewOrderPage: React.FC = () => {
     const [playerOptions, setPlayerOptions] = useState<OptionItem[]>([]);
     const [playerLoading, setPlayerLoading] = useState(false);
 
-    const now = useMemo(() => dayjs(), []);
     const watchedPlayerIds = Form.useWatch('playerIds', form) || [];
     const watchedAttributionType = String(Form.useWatch('bonusAttributionType', form) || 'NONE');
     const watchedLegacyIsRenewal = Boolean(Form.useWatch('isRenewal', form));
@@ -45,11 +44,6 @@ const NewOrderPage: React.FC = () => {
 
 
     useEffect(() => {
-        // 默认时间：当前时间
-        form.setFieldsValue({
-            orderTime: now,
-            paymentTime: now,
-        });
 
         // 初始加载 options
         void fetchProjects('');
@@ -153,9 +147,9 @@ const NewOrderPage: React.FC = () => {
                 customerOriginalIdentifier: customerIdentifier || undefined,
                 customerGameId: customerIdentifierType === 'GAME_ID' ? (customerIdentifier || undefined) : undefined,
 
-                // 时间：默认当前时间
-                orderTime: values.orderTime ? dayjs(values.orderTime).toISOString() : now.toISOString(),
-                paymentTime: values.paymentTime ? dayjs(values.paymentTime).toISOString() : now.toISOString(),
+                // 时间：留空使用服务器时间
+                orderTime: values.orderTime ? dayjs(values.orderTime).toISOString() : undefined,
+                paymentTime: values.paymentTime ? dayjs(values.paymentTime).toISOString() : undefined,
 
                 inviter: isRenewal ? undefined : (values.inviter?.trim() || undefined),
 
@@ -203,7 +197,7 @@ const NewOrderPage: React.FC = () => {
                     initialValues={{
                         csRate: 0.01,
                         inviteRate: 0.05,
-                        // orderTime/paymentTime 在 useEffect 里设为当前时间
+                        // 未指定时间时使用服务器时间
                     }}
                 >
                     <Row gutter={16}>
@@ -378,7 +372,7 @@ const NewOrderPage: React.FC = () => {
                                 <DatePicker
                                     showTime
                                     style={{ width: '100%' }}
-                                    placeholder="默认当前时间"
+                                    placeholder="留空使用服务器时间"
                                 />
                             </Form.Item>
                         </Col>
@@ -388,7 +382,7 @@ const NewOrderPage: React.FC = () => {
                                 <DatePicker
                                     showTime
                                     style={{ width: '100%' }}
-                                    placeholder="默认当前时间"
+                                    placeholder="留空使用服务器时间"
                                 />
                             </Form.Item>
                         </Col>

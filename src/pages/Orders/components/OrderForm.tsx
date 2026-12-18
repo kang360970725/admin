@@ -222,7 +222,7 @@ export type OrderUpsertValues = {
 
     /**
      * 是否已收款（人工确认）
-     * - 不能用 paymentTime 推断（因为前端会默认带当前时间）
+     * - 不能用 paymentTime 推断（因为未手填时由服务器记时）
      * - 赠送单 isGifted=true 时，这里仍允许传，但后端会按赠送单规则处理
      */
     isPaid?: boolean;
@@ -284,7 +284,6 @@ export default function OrderUpsertModal(props: {
     const [playerPickerKeyword, setPlayerPickerKeyword] = useState('');
     const [orderSourceOptions, setOrderSourceOptions] = useState<Array<{ label: string; value: string }>>([]);
 
-    const now = useMemo(() => dayjs(), []);
 
     // ---------- 数据获取（全部内聚在组件） ----------
     const fetchProjects = async (keyword?: string) => {
@@ -649,7 +648,7 @@ export default function OrderUpsertModal(props: {
 
         form?.setFieldsValue?.({
             ...initialValues,
-            orderTime: initialValues?.orderTime ? dayjs(initialValues.orderTime) : now,
+            orderTime: initialValues?.orderTime ? dayjs(initialValues.orderTime) : undefined,
             paymentTime: initialValues?.paymentTime ? dayjs(initialValues.paymentTime) : undefined,
             orderQuantity:
                 initialValues?.orderQuantity != null
@@ -1069,11 +1068,11 @@ export default function OrderUpsertModal(props: {
                 orderSource: v?.orderSource ? String(v.orderSource).trim() : undefined,
                 paymentChannel: paymentChannel || undefined,
 
-                orderTime: v?.orderTime ? dayjs(v.orderTime).toISOString() : now.toISOString(),
+                orderTime: v?.orderTime ? dayjs(v.orderTime).toISOString() : undefined,
                 paymentTime: receiptLocked
                     ? initialValues?.paymentTime
                     : (paymentChannel === 'MANUAL' && isPaid
-                        ? (v?.paymentTime ? dayjs(v.paymentTime).toISOString() : now.toISOString())
+                        ? (v?.paymentTime ? dayjs(v.paymentTime).toISOString() : undefined)
                         : undefined),
 
                 inviter: (isRenewal || isDesignated) ? undefined : (v?.inviter?.trim?.() || undefined),
@@ -1887,7 +1886,7 @@ export default function OrderUpsertModal(props: {
                                             showTime
                                             style={{ width: '100%' }}
                                             disabled={receiptLocked || !watchedIsPaid}
-                                            placeholder={watchedIsPaid ? '可选：不选则按确认时自动写入当前时间' : '未收款时不需要填写'}
+                                            placeholder={watchedIsPaid ? '留空使用服务器确认时间' : '未收款时不需要填写'}
                                         />
                                     </Form.Item>
                                 </Col>
