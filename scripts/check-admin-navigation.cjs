@@ -43,7 +43,12 @@ for (const group of after) {
 }
 for (const [route, key, group] of [
   ["/orders/complaints", "orders:complaints:page", "support"],
-  ["/wallet/pending-bills", "finance:equipment-rental-fees:page", "bills"],
+  ["/wallet/pending-bills", "finance:offline-fees:page", "bills"],
+  [
+    "/finance/equipment-rental-fees",
+    "finance:equipment-rental-fees:page",
+    "bills",
+  ],
   [
     "/wallet/deposit-reconciliation",
     "wallet:deposit-reconciliation:page",
@@ -75,7 +80,19 @@ assert.deepEqual(
   ]),
   []
 );
-assert(!leaves(after).some((p) => p.startsWith("/finance/")));
+const rentalPath = "/finance/equipment-rental-fees";
+assert.deepEqual(
+  leaves(after).filter((p) => p.startsWith("/finance/")),
+  [rentalPath]
+);
+assert.equal(
+  routes.find((r) => r.path === rentalPath)?.access,
+  "canViewFinanceEquipmentRentalFees"
+);
+assert.deepEqual(
+  adminMenu([{ path: rentalPath, name: "设备租赁管理", unaccessible: true }]),
+  []
+);
 assert(leaves(after).includes("/wallet/pending-bills"));
 const permissions = [
   {

@@ -102,6 +102,7 @@ export const sections = [
     name: "账单与核算",
     paths: [
       "/wallet/pending-bills",
+      "/finance/equipment-rental-fees",
       "/wallet/deposit-reconciliation",
       "/wallet/replay-preview",
       "/settlements",
@@ -177,7 +178,8 @@ export function adminMenu(items: Item[]): Item[] {
         n.unaccessible ||
         n.redirect ||
         n.path === "/finance" ||
-        n.path?.startsWith("/finance/")
+        (n.path?.startsWith("/finance/") &&
+          n.path !== "/finance/equipment-rental-fees")
       )
         return;
       const children = n.children;
@@ -246,8 +248,8 @@ const feeNames: Record<string, string> = {
   "orders:list:page": "订单列表、评价与续单榜单（含客诉与反馈）",
   "staff:workbench:page": "服务者工作台与请假报备",
   "finance:offline-fees:page": "待结账单 · 线下费用",
-  "finance:equipment-rental-fees:page": "待结账单 · 设备租赁费",
-  "finance:records:list": "财务明细（兼有两类待结账单权限）",
+  "finance:equipment-rental-fees:page": "设备租赁管理（含待结账单）",
+  "finance:records:list": "财务明细（含设备租赁管理及两类待结账单）",
 };
 export function permissionView(nodes: Permission[]) {
   const groups = [

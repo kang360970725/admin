@@ -231,6 +231,12 @@ export default defineConfig({
     //   ],
     // },
     {
+      path: '/finance/equipment-rental-fees',
+      name: '设备租赁管理',
+      component: '@/pages/Finance/EquipmentRentalFees',
+      access: 'canViewFinanceEquipmentRentalFees',
+    },
+    {
       path: '/finance',
       name: '财务管理',
       hideInMenu: true, // 重构期间仅隐藏导航，保留原有路由和权限。
@@ -256,12 +262,6 @@ export default defineConfig({
           name: '线下费用',
           component: '@/pages/Finance/OfflineFees',
           access: 'canViewFinanceOfflineFees',
-        },
-        {
-          path: '/finance/equipment-rental-fees',
-          name: '设备租赁费',
-          component: '@/pages/Finance/EquipmentRentalFees',
-          access: 'canViewFinanceEquipmentRentalFees',
         },
       ],
     },
