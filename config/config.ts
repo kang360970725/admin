@@ -235,6 +235,12 @@ export default defineConfig({
     //   ],
     // },
     {
+      path: '/finance/sqb',
+      name: '收钱吧对账',
+      component: '@/pages/Finance/Operations/Statement',
+      access: 'canReconcileSqb',
+    },
+    {
       path: '/finance/equipment-rental-fees',
       name: '设备租赁管理',
       component: '@/pages/Finance/EquipmentRentalFees',
@@ -247,7 +253,6 @@ export default defineConfig({
       icon: 'PieChartOutlined',
       routes: [
         { path: '/finance/operations', name: '运营看板', component: '@/pages/Finance/Operations', access: 'canViewFinanceDashboard' },
-        { path: '/finance/sqb', name: '收钱吧逐笔对账', component: '@/pages/Finance/Operations/Statement', access: 'canReconcileSqb' },
         { path: '/finance/expenses', name: '支出记账', component: '@/pages/Finance/Operations/Expenses', access: 'canViewExpenses' },
         {
           path: '/finance/dashboard',

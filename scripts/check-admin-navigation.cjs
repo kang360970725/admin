@@ -80,10 +80,33 @@ assert.deepEqual(
   ]),
   []
 );
+const sqbPath = "/finance/sqb";
+const sqb = routes.find((r) => r.path === sqbPath);
+assert.equal(sqb?.access, "canReconcileSqb");
+assert.equal(sqb.name, "收钱吧对账");
+assert.deepEqual(
+  after.find((g) => g.path === "/nav-bills").children.slice(0, 3).map((n) => n.path),
+  ["/wallet/pending-bills", sqbPath, "/finance/equipment-rental-fees"]
+);
+for (const [roleName, permissions, allowed] of [
+  ["SUPER_ADMIN", [], true],
+  ["ADMIN", ["finance:dashboard:view"], true],
+  ["ADMIN", ["finance:expense:manage"], true],
+  ["ADMIN", ["finance:records:list"], false],
+  ["ADMIN", ["finance:expense:apply"], false],
+  ["ADMIN", [], false],
+]) {
+  const rights = access({ currentUser: { roleName, permissions } });
+  assert.equal(rights[sqb.access], allowed);
+  assert.deepEqual(
+    leaves(adminMenu([{ ...sqb, unaccessible: !rights[sqb.access] }])),
+    allowed ? [sqbPath] : []
+  );
+}
 const rentalPath = "/finance/equipment-rental-fees";
 assert.deepEqual(
   leaves(after).filter((p) => p.startsWith("/finance/")),
-  [rentalPath]
+  [rentalPath, sqbPath]
 );
 assert.equal(
   routes.find((r) => r.path === rentalPath)?.access,
@@ -109,6 +132,9 @@ const permissions = [
       },
       { id: 5, key: "finance:records:list", name: "财务明细" },
       { id: 6, key: "custom:page", name: "自定义" },
+      { id: 7, key: "finance:dashboard:view", name: "财务看板" },
+      { id: 8, key: "finance:expense:manage", name: "财务记账" },
+      { id: 9, key: "finance:expense:apply", name: "费用申请" },
     ],
   },
 ];
@@ -122,6 +148,12 @@ const ids = (nodes) =>
 const original = JSON.stringify(permissions);
 const view = permissionView(permissions);
 assert.deepEqual(ids(view), ids(permissions));
+const bills = view.find((n) => n.id === "nav:bills");
+assert.deepEqual(
+  bills.children.filter((n) => n.displayName.startsWith("收钱吧对账")).map((n) => n.id),
+  [7, 8]
+);
+assert.deepEqual(ids(view.find((n) => n.id === "nav:hidden").children), [5, 9]);
 assert.equal(JSON.stringify(permissions), original);
 assert(view.every((n) => n.disableCheckbox));
 for (const [key, off, rent] of [
