@@ -25,6 +25,7 @@ import { useEffect, useRef, useState } from "react";
 import Analysis from "./Analysis";
 import { Difference, PreviousUnpaid, type Previous } from "./Difference";
 import FollowUp from "./FollowUp";
+import MergePayment, { canMerge } from "./MergePayment";
 import "./operations.less";
 import { money, today, useFinance } from "./shared";
 import "./statement.less";
@@ -47,6 +48,20 @@ type Order = {
   refs: string[];
 };
 export type Row = {
+  balance?: {
+    gameId: string;
+    cents: number;
+    serials: string[];
+    memberCode?: string;
+    rechargeNo?: string;
+  };
+  mergeLocked?: boolean;
+  groupId?: string;
+  groupKind?: string;
+  duplicateAdjustment?: number;
+  exchangeAdjustment?: number;
+  exchangeSerial?: string;
+  exchangeStale?: boolean;
   basis?: "dispatch" | "payment";
   at?: string;
   delay?: number;
@@ -69,6 +84,9 @@ type Totals = {
     cents: number;
     staff: string;
   }[];
+  syncBlocked?: boolean;
+  syncBlockedReason?: string;
+  syncSchedule?: { from: string | null; times: string[] };
   syncMode?: "off" | "preview" | "import";
   count: number;
   gross: number;
@@ -101,6 +119,7 @@ const kinds: Record<string, string> = {
   SUPPLEMENT: "小时单补收",
   REFUND: "订单退款",
   RECHARGE: "会员充值",
+  BALANCE_NOTE: "客服余额留存",
 };
 const kindName = (r?: Order) => (r ? kinds[r.kind || ""] || "系统收款" : "");
 const orderText = (r?: Order) =>
@@ -219,13 +238,25 @@ export default function Statement() {
     [voucher, setVoucher] = useState(""),
     [reason, setReason] = useState("");
   const [trialResult, setTrialResult] = useState<TrialResult>();
+  // Keep unsaved trials in this page only. Never persist customer data in browser storage.
+  const trials = useRef(new Map<string, TrialResult>());
+  const [merge, setMerge] = useState<{ day: string; seed?: Row }>();
+  const [savingDay, setSavingDay] = useState<string>();
+  const syncing = useRef(false);
   const file = useRef<File>();
   const {
-    data,
+    data: response,
     refresh: refreshDay,
     placeholder,
   } = useFinance<Totals & { rows: Row[] }>("sqb/list", { day });
-  const [request, follow] = useState<{ key: string }>();
+  const data = response?.day === day ? response : undefined;
+  useEffect(() => {
+    if (response?.day && response.count) {
+      trials.current.delete(response.day);
+      setSavingDay((d) => (d === response.day ? undefined : d));
+    }
+  }, [response]);
+  const [request, follow] = useState<{ key: string; cardId?: string }>();
   const [jump, setJump] = useState(false);
   useEffect(() => {
     if (!jump || data?.day !== day) return;
@@ -248,6 +279,7 @@ export default function Statement() {
           (status === "issues" ? problem(r) : status === r.status)) &&
         [
           kindName(r.receipt),
+          r.exchangeSerial,
           r.receipt?.serial,
           r.receipt?.staff,
           ...(r.receipt?.refs || []),
@@ -263,8 +295,17 @@ export default function Statement() {
           .toLowerCase()
           .includes(q.trim().toLowerCase())
     );
+  const credits = all.filter(
+    (row) =>
+      row.groupKind === "customerBalance" &&
+      row.receipt?.id.startsWith("CREDIT:")
+  );
   const system = all.reduce((a, r) => a + (r.receipt?.cents || 0), 0);
 
+  const exchangeAdjustment = all.reduce(
+    (sum, r) => sum + (r.exchangeAdjustment || 0),
+    0
+  );
   const explained = all.reduce(
     (s, r) =>
       r.status === "recovered"
@@ -273,14 +314,19 @@ export default function Statement() {
     0
   );
 
-  const breakdown = Object.entries(kinds).map(([kind, label]) => {
-    const entries = all.filter((r) => r.receipt?.kind === kind);
-    return {
-      label,
-      count: entries.length,
-      cents: entries.reduce((sum, r) => sum + r.receipt!.cents, 0),
-    };
-  });
+  const breakdown = Object.entries(kinds)
+    .filter(
+      ([kind]) =>
+        kind !== "BALANCE_NOTE" || all.some((r) => r.receipt?.kind === kind)
+    )
+    .map(([kind, label]) => {
+      const entries = all.filter((r) => r.receipt?.kind === kind);
+      return {
+        label,
+        count: entries.length,
+        cents: entries.reduce((sum, r) => sum + r.receipt!.cents, 0),
+      };
+    });
   const pick = (v: string) => {
     setStatus(v);
     setPage(1);
@@ -310,9 +356,32 @@ export default function Statement() {
       setBusy(false);
     }
   };
+  const yesterday = dayjs(today()).subtract(1, "day").format("YYYY-MM-DD");
   const mode = data?.syncMode;
+  const saved = !!data?.count || savingDay === day;
+  const blocked = saved || data?.syncBlocked || day >= today();
+  const pending =
+    mode === "preview" && !blocked ? trials.current.get(day) : undefined;
+  const schedule = data?.syncSchedule;
+  const group =
+    active?.groupId && active.status === "grouped"
+      ? all.filter((r) => r.groupId === active.groupId)
+      : [];
   async function sync(confirmation?: string) {
-    if (!mode || mode === "off" || busy) return;
+    if (
+      !manage ||
+      !mode ||
+      mode === "off" ||
+      busy ||
+      syncing.current ||
+      blocked
+    )
+      return;
+    if (pending && !confirmation) {
+      setTrialResult(pending);
+      return;
+    }
+    syncing.current = true;
     setBusy(true);
     try {
       const r = await financePost<{
@@ -330,6 +399,8 @@ export default function Statement() {
         confirmation,
       });
       if (confirmation || mode === "import") {
+        trials.current.delete(day);
+        setSavingDay(day);
         setTrialResult(undefined);
         pick("issues");
         setQ("");
@@ -349,7 +420,7 @@ export default function Statement() {
         r.details &&
         r.net != null
       ) {
-        setTrialResult({
+        const result = {
           day: r.day,
           count: r.count,
           net: r.net,
@@ -357,7 +428,9 @@ export default function Statement() {
           confirmation: r.confirmation,
           previous: r.previous,
           details: r.details,
-        });
+        };
+        trials.current.set(day, result);
+        setTrialResult(result);
         return;
       }
       refresh();
@@ -384,9 +457,14 @@ export default function Statement() {
         okText: "知道了",
       });
     } catch (e) {
+      if (confirmation) {
+        trials.current.delete(day);
+        setTrialResult(undefined);
+      }
       message.error(errorText(e));
       refresh();
     } finally {
+      syncing.current = false;
       setBusy(false);
     }
   }
@@ -459,13 +537,36 @@ export default function Statement() {
               setQ("");
             }}
           />
+          {day !== yesterday && (
+            <Button
+              type="link"
+              disabled={busy}
+              onClick={() => {
+                setDay(yesterday);
+                pick("issues");
+                setQ("");
+              }}
+            >
+              查看昨日
+            </Button>
+          )}
           <Button
             aria-label="重新核对"
+            title="用已保存的账单重新核对，不抓取流水"
+            disabled={busy}
             icon={<ReloadOutlined />}
             onClick={refresh}
           />
-          {manage && mode && mode !== "off" && (
+          {saved && <Tag color="success">已保存账单</Tag>}
+          {manage && pending && (
+            <Button disabled={busy} onClick={() => setTrialResult(pending)}>
+              查看试算
+            </Button>
+          )}
+          {manage && !blocked && !pending && mode && mode !== "off" && (
             <Popconfirm
+              key={day}
+              disabled={busy}
               title={
                 mode === "preview"
                   ? "从收钱吧抓取并试算？"
@@ -476,7 +577,7 @@ export default function Statement() {
               okText="继续"
               cancelText="取消"
             >
-              <Button disabled={busy || day >= today()}>
+              <Button disabled={busy} loading={syncing.current}>
                 {mode === "preview" ? "抓取试算" : "同步收钱吧"}
               </Button>
             </Popconfirm>
@@ -486,7 +587,7 @@ export default function Statement() {
               disabled={busy}
               type={data?.count ? "default" : "primary"}
               icon={<UploadOutlined />}
-              loading={busy && !active}
+              loading={busy && !active && !syncing.current}
               onClick={() => input.current?.click()}
             >
               导入账单
@@ -509,32 +610,42 @@ export default function Statement() {
           />
         </Space>
       </header>
-      {manage && !data?.count && mode && mode !== "off" && (
-        <p>
-          云端采集 ·{" "}
-          {mode === "preview"
-            ? "抓取仅试算，确认保存后可继续核对"
-            : "导入模式，已有日账不会覆盖"}
-          　
-          <Button
-            type="link"
-            disabled={busy}
-            onClick={() => {
-              setDay(dayjs(today()).subtract(1, "day").format("YYYY-MM-DD"));
-              pick("issues");
-              setQ("");
-            }}
-          >
-            查看昨日
-          </Button>
+      {manage && schedule && (
+        <p className="sqb-schedule">
+          {schedule.from && schedule.times.length
+            ? `北京时间每天 ${schedule.times.join("、")} ${
+                mode === "import" ? "自动入账" : "自动试算（不保存）"
+              }，检查近 7 个已结束交易日，自 ${
+                schedule.from
+              } 起，已有日账或流水会跳过。`
+            : mode === "off"
+            ? "云端采集未启用"
+            : "仅手动采集，未启用定时任务"}
         </p>
+      )}
+      {manage && !!data?.count && (
+        <MergePayment
+          day={day}
+          rows={all}
+          open={merge?.day === day}
+          seed={merge?.seed}
+          canOpen={canViewOrderDetail}
+          close={() => setMerge(undefined)}
+          refresh={refresh}
+        />
       )}
       {!!data?.count && data.day === day && (
         <Analysis
-          key={day + revision}
-          follow={(key) => follow({ key })}
+          key={`analysis:${day}:${revision}`}
+          merge={() => setMerge({ day })}
+          follow={(key, cardId) => follow({ key, cardId })}
           cash={data.gross - data.refund}
           system={system}
+          duplicateAdjustment={all.reduce(
+            (n, r) => n + (r.duplicateAdjustment || 0),
+            0
+          )}
+          exchangeAdjustment={exchangeAdjustment}
           explained={explained}
           day={day}
           manage={manage}
@@ -548,11 +659,44 @@ export default function Statement() {
           }}
         />
       )}
+      {!!credits.length && (
+        <div className="sqb-credit-summary">
+          <strong>
+            当天已核实多付款 ¥
+            {money(credits.reduce((n, r) => n + (r.receipt?.cents || 0), 0))}
+          </strong>
+          {credits.some((r) => r.receipt?.kind === "RECHARGE") && (
+            <span>
+              已充值 ¥
+              {money(
+                credits.reduce(
+                  (n, r) =>
+                    n + (r.receipt?.kind === "RECHARGE" ? r.receipt.cents : 0),
+                  0
+                )
+              )}
+            </span>
+          )}
+          {credits.some((r) => r.receipt?.kind === "BALANCE_NOTE") && (
+            <span>
+              客服留存，未充值 ¥
+              {money(
+                credits.reduce(
+                  (n, r) =>
+                    n +
+                    (r.receipt?.kind === "BALANCE_NOTE" ? r.receipt.cents : 0),
+                  0
+                )
+              )}
+            </span>
+          )}
+        </div>
+      )}
       {data && (
         <FollowUp
           request={request}
           consumed={() => follow(undefined)}
-          key={day + revision}
+          key={`follow:${day}:${revision}`}
           day={day}
           manage={manage}
           canOpen={canViewOrderDetail}
@@ -572,15 +716,21 @@ export default function Statement() {
         placeholder
       ) : (
         <>
-          {!data.count && (
+          {!saved && (
             <Alert
               style={{ marginBottom: 16 }}
               type="info"
               showIcon
-              message="当天尚未导入收钱吧明细"
+              message={
+                pending ? "当天已试算，尚未保存" : "当天尚未导入收钱吧明细"
+              }
               description={
-                manage && mode === "preview"
-                  ? "点击抓取试算，核对后选择保存账单并核对。之前未保存的试算需要重新抓取。"
+                pending
+                  ? "点击「查看试算」继续核对，确认后保存账单。离开本页后试算结果不保留。"
+                  : manage && data.syncBlockedReason
+                  ? data.syncBlockedReason
+                  : manage && mode === "preview" && !blocked
+                  ? "点击抓取试算，核对后选择保存账单并核对。"
                   : "尚无可核对的流水，未导入前不会计算差额。"
               }
             />
@@ -673,8 +823,17 @@ export default function Statement() {
                   }
                 />
               )}
-              {filtered.slice((page - 1) * 15, page * 15).map((r, i) => (
-                <div className="sqb-item" key={i}>
+              {filtered.slice((page - 1) * 15, page * 15).map((r) => (
+                <div
+                  className="sqb-item"
+                  key={
+                    r.decision
+                      ? "decision:" + r.decision.id
+                      : r.bill
+                      ? "bill:" + r.bill.key
+                      : "order:" + r.receipt?.id
+                  }
+                >
                   <div>
                     <Tag
                       color={
@@ -689,6 +848,12 @@ export default function Statement() {
                     </Tag>
                     {(r.bill || r.receipt)?.time.slice(11)}
                     <small>{ref(r)}</small>
+                    {r.exchangeSerial && (
+                      <small>
+                        {r.exchangeStale ? "换单已变化，请复核" : "已核验换单"}{" "}
+                        · 原单 {r.exchangeSerial}
+                      </small>
+                    )}
                     {r.basis && (
                       <small>
                         {r.basis === "dispatch" ? "首次派单" : "交易时间"}{" "}
@@ -706,7 +871,8 @@ export default function Statement() {
                   <div>
                     {kindName(r.receipt) || "系统订单"}
                     <b>{r.receipt?.serial || "—"}</b>
-                    {!!data.count &&
+                    {r.status !== "grouped" &&
+                      !!data.count &&
                       (r.bill?.cents || 0) !== (r.receipt?.cents || 0) && (
                         <small>
                           差额{" "}
@@ -736,7 +902,10 @@ export default function Statement() {
                       setVoucher("");
                     }}
                   >
-                    {data.count && r.status !== "matched" && manage
+                    {data.count &&
+                    r.status !== "matched" &&
+                    r.status !== "grouped" &&
+                    manage
                       ? "核查"
                       : "详情"}
                   </Button>
@@ -835,7 +1004,75 @@ export default function Statement() {
       >
         {active && (
           <div className="sqb-detail">
-            {!!data?.count && (
+            {active.status === "grouped" && !!group.length && (
+              <section>
+                <h3>
+                  {active.groupKind === "duplicateVoid"
+                    ? "重复派单已冲减 · 未向客户退款"
+                    : active.groupKind === "customerBalance"
+                    ? "客户多付款已核实"
+                    : active.exchangeSerial
+                    ? "已核验换单抵用"
+                    : "已核验的整组收款"}
+                </h3>
+                {active.exchangeSerial && (
+                  <p>
+                    原单 {active.exchangeSerial} ·{" "}
+                    {group.some((r) => r.exchangeAdjustment)
+                      ? "原款抵用 ¥" +
+                        money(
+                          group.reduce(
+                            (sum, r) => sum + (r.exchangeAdjustment || 0),
+                            0
+                          )
+                        )
+                      : "退款已计入系统净收"}
+                    。原始收支及退款状态保持不变。
+                  </p>
+                )}
+                {group.map((r) => (
+                  <p key={r.decision?.id}>
+                    {r.groupKind === "customerBalance" &&
+                      r.receipt?.id.startsWith("CREDIT:") &&
+                      (r.receipt.kind === "RECHARGE"
+                        ? "已充入会员余额 · "
+                        : "余额留存，未充值 · ")}
+                    {r.groupKind === "duplicateVoid" &&
+                      (r.duplicateAdjustment
+                        ? r.receipt?.kind === "SUPPLEMENT"
+                          ? "已撤补款 "
+                          : "已退整单 "
+                        : "保留收款 ")}
+                    {r.receipt ? orderLink(r.receipt) : r.bill?.refs[0]}{" "}
+                    {r.receipt && r.bill && " · " + r.bill.refs[0]} · ¥
+                    {amount(r.receipt?.cents ?? r.bill?.cents)}
+                  </p>
+                ))}
+                <b>
+                  整组差额{" "}
+                  <Difference
+                    value={group.reduce(
+                      (n, r) =>
+                        n +
+                        (r.bill?.cents || 0) -
+                        (r.receipt?.cents || 0) +
+                        (r.exchangeAdjustment || 0) +
+                        (r.duplicateAdjustment || 0),
+                      0
+                    )}
+                  />
+                </b>
+              </section>
+            )}
+            {active.exchangeStale && (
+              <Alert
+                showIcon
+                type="warning"
+                message={"原单 " + active.exchangeSerial + " 的换单核验已失效"}
+                description="原单、退款或收款凭证有变化。已停止抵用，请重新核查款项去向。"
+              />
+            )}
+            {active.status !== "grouped" && !!data?.count && (
               <h3>
                 账单减系统　
                 <Difference
@@ -845,20 +1082,36 @@ export default function Statement() {
                 />
               </h3>
             )}
-            <h3>收钱吧　{amount(active.bill?.cents)}</h3>
-            <p>
-              {active.bill?.time || "无对应账单"}
-              <br />
-              {active.bill?.refs.join(" / ")}
-            </p>
-            <SwapOutlined />
-            <h3>系统订单　{amount(linked?.cents)}</h3>
-            {linked && orderLink(linked)}
-            <p>
-              {linked
-                ? [linked.time, linked.staff, ...linked.refs].join(" · ")
-                : "尚未关联"}
-            </p>
+            {active.status !== "grouped" || !group.length ? (
+              <>
+                <h3>收钱吧　{amount(active.bill?.cents)}</h3>
+                <p>
+                  {active.bill?.time || "无对应账单"}
+                  <br />
+                  {active.bill?.refs.join(" / ")}
+                </p>
+                <SwapOutlined />
+                <h3>系统订单　{amount(linked?.cents)}</h3>
+                {linked && orderLink(linked)}
+                <p>
+                  {linked
+                    ? [linked.time, linked.staff, ...linked.refs].join(" · ")
+                    : "尚未关联"}
+                </p>
+              </>
+            ) : null}
+            {manage && !!data?.count && canMerge(active) && (
+              <Button
+                type="primary"
+                style={{ marginRight: 8 }}
+                onClick={() => {
+                  setMerge({ day, seed: active });
+                  setActive(undefined);
+                }}
+              >
+                合并付款
+              </Button>
+            )}
             {data?.day === day && problem(active) && (
               <section>
                 {[
@@ -882,7 +1135,7 @@ export default function Statement() {
                       ].includes(o.cents)
                   )
                   .map((o) => (
-                    <p key={o.orderId}>
+                    <p key={o.kind + ":" + o.orderId + ":" + o.time}>
                       <Tag>同额线索 · {o.kind}</Tag>
                       {canViewOrderDetail ? (
                         <a
@@ -958,7 +1211,8 @@ export default function Statement() {
                 </p>
                 {manage &&
                   active.status !== "recovered" &&
-                  active.status !== "grouped" && (
+                  active.status !== "grouped" &&
+                  !active.exchangeStale && (
                     <Popconfirm
                       title="撤销并重新核对？"
                       onConfirm={() => review(active.decision!.id)}

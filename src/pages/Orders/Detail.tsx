@@ -2996,6 +2996,16 @@ const OrderDetailPage: React.FC = () => {
     const ReconcileHintBlock = (
         <Card size="small" style={{borderRadius: 14}}>
             <Space direction="vertical" size={10} style={{width: '100%'}}>
+                {(order?.reconciliationLogs || []).map((log: any) => (
+                    <Alert key={log.id} showIcon type={log.action === 'SQB_DUPLICATE_VOID' ? 'warning' : 'info'}
+                        message={log.action === 'SQB_BALANCE_CREDIT' ? '客户多付款已转入会员余额'
+                            : log.action === 'SQB_BALANCE_NOTE' ? '客户多付款登记留存'
+                            : log.action === 'SQB_DUPLICATE_VOID' ? '重复派单已冲减 · 未向客户退款' : '重复派单已核实 · 本单保留收款'}
+                        description={<div style={{overflowWrap: 'anywhere'}}>
+                            {log.remark}<br/>操作人 #{log.userId} · {dayjs(log.createdAt).format('YYYY-MM-DD HH:mm:ss')}
+                        </div>}
+                    />
+                ))}
                 {/* ===== 总体状态行 ===== */}
                 <Space wrap>
                     <Tag

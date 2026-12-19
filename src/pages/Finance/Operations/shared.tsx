@@ -14,6 +14,8 @@ export function useFinance<T>(
     | "expenses/list"
     | "sqb/list"
     | "sqb/backlog"
+    | "sqb/duplicate-options"
+    | "sqb/balance-options"
     | "sqb/analysis",
   params: object
 ) {

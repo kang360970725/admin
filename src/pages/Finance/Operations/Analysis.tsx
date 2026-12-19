@@ -1,14 +1,25 @@
 import { financePost } from "@/services/api";
 import { SearchOutlined } from "@ant-design/icons";
-import { Alert, Button, Empty, Input, Modal, Tag, message } from "antd";
-import { useState } from "react";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Empty,
+  Input,
+  Modal,
+  Tag,
+  message,
+} from "antd";
+import { useRef, useState } from "react";
 import { Difference } from "./Difference";
 import "./analysis.less";
 import { money, useFinance } from "./shared";
 
 const names = {
+  exchange: "换单抵用",
   delayed: "同额，时间有出入",
   combine: "同客户合付",
+  overpay: "疑似多付",
   different: "跨客户或身份待核",
   split: "分笔付款",
   short: "疑似部分收款",
@@ -42,6 +53,15 @@ type Card = {
   next: string;
   confirmable: boolean;
   conflict: boolean;
+  exchange?: {
+    refund: Order;
+    state: "SUCCESS" | "MANUAL_REQUIRED";
+    included: boolean;
+    block?: string;
+    evidence: string;
+    original?: Order;
+    payment?: Flow;
+  };
 };
 type Result = {
   day: string;
@@ -57,18 +77,28 @@ type Props = {
   cash: number;
   system: number;
   explained: number;
+  duplicateAdjustment: number;
+  exchangeAdjustment: number;
   canOpen: boolean;
   refresh: () => void;
   inspect: (day: string, query: string) => void;
-  follow: (key: string) => void;
+  follow: (key: string, cardId?: string) => void;
+  merge: () => void;
 };
 const sum = (arr: { cents: number }[]) => arr.reduce((n, x) => n + x.cents, 0);
+const filters = ["全部", "换单抵用", "重点排查", "疑似匹配", "同额待核"];
 const category = (c: Card) =>
-  c.kind === "contested"
+  c.kind === "exchange"
+    ? names.exchange
+    : c.kind === "contested"
     ? "同额待核"
     : c.kind === "duplicate" || c.difference !== 0
     ? "重点排查"
     : "疑似匹配";
+const refundLabel = (x: NonNullable<Card["exchange"]>) =>
+  x.state === "SUCCESS" ? "系统显示退款成功" : "退款待人工处理";
+const exchangeFirst = (a: Card, b: Card) =>
+  Number(b.kind === "exchange") - Number(a.kind === "exchange");
 function Content({
   day,
   manage,
@@ -81,17 +111,44 @@ function Content({
   reload,
 }: Props & { data: Result; focus: string; reload: () => void }) {
   const [filter, setFilter] = useState(
-      focus && focus.length < 20 ? focus : "全部"
+      filters.includes(focus) ? focus : "全部"
     ),
-    [selected, locate] = useState(focus.length > 20 ? focus : ""),
+    [selected, locate] = useState(filters.includes(focus) ? "" : focus),
     [query, search] = useState(""),
     [active, select] = useState<Card>(),
     [note, write] = useState(""),
     [refs, enter] = useState<string[]>([]),
+    [serial, setSerial] = useState(""),
+    [originalRef, setOriginalRef] = useState(""),
+    [transferred, setTransferred] = useState(false),
     [busy, working] = useState(false);
+  const submitting = useRef(false);
+  const exchange = active?.exchange;
+  const wrongSerial =
+    !!serial.trim() && serial.trim() !== exchange?.refund.serial;
+  const wrongOriginal =
+    !!originalRef.trim() && originalRef.trim() !== exchange?.payment?.refs[0];
+  const wrongTopup =
+    !!refs[0]?.trim() && refs[0].trim() !== active?.bills[0]?.refs[0];
+  const proofMismatch = wrongSerial || wrongOriginal || wrongTopup;
+  const ready =
+    manage &&
+    active?.confirmable &&
+    !!note.trim() &&
+    refs.length === active.bills.length &&
+    refs.every((r) => !!r.trim()) &&
+    (active.kind !== "exchange" ||
+      (exchange &&
+        !exchange.block &&
+        transferred &&
+        !!serial.trim() &&
+        !!originalRef.trim() &&
+        refs.length === 1 &&
+        !proofMismatch));
 
   const cards = [...data.cards].sort(
     (a, b) =>
+      exchangeFirst(a, b) ||
       Number(!data.plan.includes(a.id)) - Number(!data.plan.includes(b.id)) ||
       Number(!a.difference) - Number(!b.difference) ||
       Math.abs(b.difference) - Math.abs(a.difference)
@@ -103,6 +160,16 @@ function Content({
       [
         names[c.kind],
         c.reason,
+        ...(c.exchange
+          ? [
+              c.exchange.refund.serial,
+              c.exchange.refund.staff,
+              refundLabel(c.exchange),
+              money(-c.exchange.refund.cents),
+              c.exchange.evidence,
+              ...(c.exchange.payment?.refs || []),
+            ]
+          : []),
         ...[...c.orders, ...c.related].flatMap((o) => [
           o.serial,
           o.staff,
@@ -153,19 +220,95 @@ function Content({
       <b>¥{money(b.cents)}</b>
     </div>
   );
+  const exchangeDetails = (c: Card) => {
+    const x = c.exchange;
+    if (!x) return null;
+    const credit = -x.refund.cents;
+    return (
+      <div className="sqba-exchange">
+        <div className="sqba-exchange-source">
+          <div>
+            <b>原订单　</b>
+            {canOpen && x.refund.orderId ? (
+              <a
+                href={"/orders/" + x.refund.orderId}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {x.refund.serial} ↗
+              </a>
+            ) : (
+              x.refund.serial
+            )}
+          </div>
+          <Tag color="orange">{refundLabel(x)}</Tag>
+        </div>
+        <p>
+          退款记录 ¥{money(credit)} · {x.refund.time} ·{" "}
+          {x.included
+            ? "已从系统净收中扣除，核验后不再重复调整"
+            : "尚未从系统净收中扣除"}
+        </p>
+        {x.original && (
+          <small>
+            原单收款 ¥{money(x.original.cents)} · {x.original.time} ·{" "}
+            {x.original.staff}
+          </small>
+        )}
+        {x.payment && (
+          <>
+            <small>原付款流水 · 请核对同额付款是否属于原单</small>
+            {bill(x.payment)}
+          </>
+        )}
+        <div className="sqba-pair">
+          <div>
+            <small>新订单</small>
+            {c.orders.map(order)}
+          </div>
+          <div>
+            <small>收钱吧补差流水</small>
+            {c.bills.map(bill)}
+          </div>
+        </div>
+        <div className="sqba-related">
+          <b>
+            疑似原款抵用 ¥{money(credit)} ＋ 补差 ¥{money(sum(c.bills))} ＝ 新单
+            ¥{money(sum(c.orders))}
+          </b>
+          <p>{x.evidence}</p>
+          <span>
+            {x.block ||
+              "请核实原款是否实际退回。客户若已收到退款，不能抵用。系统不会自动抵消。"}
+          </span>
+        </div>
+      </div>
+    );
+  };
   async function confirm() {
-    if (!active || busy) return;
+    if (!active || !ready || submitting.current) return;
+    submitting.current = true;
     working(true);
     try {
       await financePost("sqb/confirm-group", {
         day,
         id: active.id,
         note: note.trim(),
-        references: refs,
+        references: refs.map((r) => r.trim()),
+        ...(exchange
+          ? {
+              originalSerial: serial.trim(),
+              originalReference: originalRef.trim(),
+              transferConfirmed: transferred,
+            }
+          : {}),
       });
-      message.success("已核验整组，原始收支保持不变");
+      message.success(
+        exchange
+          ? "已核实换单抵用，原订单退款状态保持不变"
+          : "已核验整组，原始收支保持不变"
+      );
       select(undefined);
-      reload();
       refresh();
     } catch (e: any) {
       message.error(
@@ -173,9 +316,12 @@ function Content({
           e?.data?.message ||
           "核验未完成，请刷新后重查"
       );
-      select(undefined);
-      reload();
+      if (e?.response?.status === 409) {
+        select(undefined);
+        reload();
+      }
     } finally {
+      submitting.current = false;
       working(false);
     }
   }
@@ -190,19 +336,23 @@ function Content({
           {" "}
           <div className="sqba-controls">
             <div>
-              {["全部", "重点排查", "疑似匹配", "同额待核"].map((f) => (
-                <Button
-                  key={f}
-                  type={filter === f ? "primary" : "text"}
-                  onClick={() => setFilter(f)}
-                >
-                  {f}{" "}
-                  {
-                    cards.filter((c) => f === "全部" || category(c) === f)
-                      .length
-                  }
-                </Button>
-              ))}
+              {filters
+                .filter(
+                  (f) => f !== names.exchange || cards.some((c) => c.exchange)
+                )
+                .map((f) => (
+                  <Button
+                    key={f}
+                    type={filter === f ? "primary" : "text"}
+                    onClick={() => setFilter(f)}
+                  >
+                    {f}{" "}
+                    {
+                      cards.filter((c) => f === "全部" || category(c) === f)
+                        .length
+                    }
+                  </Button>
+                ))}
             </div>
             <Input
               allowClear
@@ -227,6 +377,8 @@ function Content({
                 <>
                   可能相差 <Difference value={c.difference} />
                 </>
+              ) : c.exchange ? (
+                "已计入退款，仍需核实"
               ) : c.kind === "contested" ? (
                 "同额待核"
               ) : (
@@ -234,20 +386,24 @@ function Content({
               )}
             </b>
           </header>
-          <p>{c.reason}</p>
-          <div className="sqba-pair">
-            <div>
-              <small>系统收款 · ¥{money(sum(c.orders))}</small>
-              {c.orders.map(order)}
-              {!c.orders.length && "无对应收款"}
+          {c.reason !== c.exchange?.evidence && <p>{c.reason}</p>}
+          {c.exchange ? (
+            exchangeDetails(c)
+          ) : (
+            <div className="sqba-pair">
+              <div>
+                <small>系统收款 · ¥{money(sum(c.orders))}</small>
+                {c.orders.map(order)}
+                {!c.orders.length && "无对应收款"}
+              </div>
+              <div>
+                <small>收钱吧 · ¥{money(sum(c.bills))}</small>
+                {c.bills.map(bill)}
+                {!c.bills.length && "未找到独立流水"}
+              </div>
             </div>
-            <div>
-              <small>收钱吧 · ¥{money(sum(c.bills))}</small>
-              {c.bills.map(bill)}
-              {!c.bills.length && "未找到独立流水"}
-            </div>
-          </div>
-          {!!(c.related.length + c.relatedBills.length) && (
+          )}
+          {!c.exchange && !!(c.related.length + c.relatedBills.length) && (
             <div className="sqba-related">
               <small>关联线索 · 不计入本组金额</small>
               {c.related.map(order)}
@@ -255,7 +411,7 @@ function Content({
             </div>
           )}
           <footer>
-            <span>{c.next}</span>
+            {c.next !== c.exchange?.block && <span>{c.next}</span>}
             <div>
               <Button
                 size="small"
@@ -275,23 +431,36 @@ function Content({
               {manage && c.difference !== 0 && (
                 <Button
                   size="small"
-                  type="primary"
-                  onClick={() => follow(c.orders[0]?.id || c.bills[0]?.key)}
+                  type={c.exchange ? "default" : "primary"}
+                  onClick={() =>
+                    c.difference > 0 &&
+                    ["combine", "overpay"].includes(c.kind) &&
+                    c.bills[0]
+                      ? follow(c.bills[0].key, c.id)
+                      : follow(c.orders[0]?.id || c.bills[0]?.key)
+                  }
                 >
                   跟进核查
                 </Button>
               )}
-              {manage && c.confirmable && (
+              {manage && c.confirmable && !c.exchange?.block && (
                 <Button
                   type="primary"
                   size="small"
                   onClick={() => {
                     enter(c.bills.map(() => ""));
                     write("");
+                    setSerial("");
+                    setOriginalRef("");
+                    setTransferred(false);
                     select(c);
                   }}
                 >
-                  核验组合
+                  {c.exchange
+                    ? "核实换单"
+                    : c.orders.length > 1 && c.bills.length === 1
+                    ? "确认合并"
+                    : "核验组合"}
                 </Button>
               )}
             </div>
@@ -302,35 +471,93 @@ function Content({
         从未匹配的订单和流水中查找两至三笔组合。跨日线索取前后七天已保存的账单，已登记的历史待办不受此范围限制。
       </small>
       <Modal
-        title="人工核验组合"
+        title={
+          exchange
+            ? "核实换单抵用"
+            : active && active.orders.length > 1
+            ? "核实合并付款"
+            : "人工核验组合"
+        }
         open={!!active}
         onCancel={() => !busy && select(undefined)}
-        okText="确认核实并抵消"
+        okText={exchange ? "确认换单抵用" : "确认核实并抵消"}
+        closable={!busy}
+        cancelButtonProps={{ disabled: busy }}
         cancelText="返回"
         confirmLoading={busy}
         okButtonProps={{
-          disabled: !note.trim() || refs.some((r) => !r.trim()),
+          disabled: !ready,
         }}
         onOk={confirm}
         maskClosable={false}
       >
         {active && (
           <div className="sqb-analysis">
-            <Alert
-              showIcon
-              type="warning"
-              message="请核对原始付款凭证。确认后整组退出待核查，不能单笔撤销。"
-              description={active.reason}
-            />
-            {active.orders.map(order)}
+            {exchange ? (
+              <>
+                <Alert
+                  type="warning"
+                  showIcon
+                  message="只登记对账结果，不改变订单退款状态。后续退款状态变化需重新核查。"
+                  description="请逐笔核实原付款、实际退款去向和本次补差凭证。确认后不能单笔撤销。"
+                />
+                {exchangeDetails(active)}
+                <div className="sqba-exchange-form">
+                  <label>
+                    原订单号
+                    <Input
+                      maxLength={128}
+                      disabled={busy}
+                      value={serial}
+                      status={wrongSerial ? "error" : undefined}
+                      placeholder="填写原订单号"
+                      onChange={(e) => setSerial(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    原付款凭证
+                    <Input
+                      maxLength={128}
+                      disabled={busy}
+                      value={originalRef}
+                      status={wrongOriginal ? "error" : undefined}
+                      placeholder="填写原付款凭证上的完整主流水号"
+                      onChange={(e) => setOriginalRef(e.target.value)}
+                    />
+                  </label>
+                </div>
+              </>
+            ) : (
+              <>
+                <Alert
+                  showIcon
+                  type="warning"
+                  message="请核对原始付款凭证。确认后整组退出待核查，不能单笔撤销。"
+                  description={active.reason}
+                />
+                <p>
+                  系统 {active.orders.length} 笔合计 ¥
+                  {money(sum(active.orders))} · 收钱吧 {active.bills.length}{" "}
+                  笔合计 ¥{money(sum(active.bills))}
+                </p>
+                {active.orders.map(order)}
+              </>
+            )}
             {active.bills.map((b, i) => (
               <div key={b.key}>
                 <p>
+                  {exchange && "补差凭证 · "}
                   {b.time} · ¥{money(b.cents)}
                 </p>
                 <Input
                   maxLength={128}
-                  placeholder="请填写凭证上的完整收钱吧主流水号"
+                  disabled={busy}
+                  status={exchange && wrongTopup ? "error" : undefined}
+                  placeholder={
+                    exchange
+                      ? "填写补差凭证上的完整主流水号"
+                      : "请填写凭证上的完整收钱吧主流水号"
+                  }
                   value={refs[i]}
                   onChange={(e) =>
                     enter(refs.map((r, k) => (k === i ? e.target.value : r)))
@@ -342,10 +569,28 @@ function Content({
               style={{ marginTop: 14 }}
               maxLength={160}
               rows={3}
+              disabled={busy}
               placeholder="填写凭证来源和核实依据"
               value={note}
               onChange={(e) => write(e.target.value)}
             />
+            {exchange && (
+              <div className="sqba-exchange-form">
+                {proofMismatch && (
+                  <span role="alert">
+                    请核对标红的订单号或流水号，确保与凭证一致。
+                  </span>
+                )}
+                <Checkbox
+                  disabled={busy}
+                  checked={transferred}
+                  onChange={(e) => setTransferred(e.target.checked)}
+                >
+                  我已核对凭证，原款 ¥{money(-exchange.refund.cents)}{" "}
+                  未退回客户，已转用于这笔新订单。
+                </Checkbox>
+              </div>
+            )}
           </div>
         )}
       </Modal>
@@ -357,10 +602,21 @@ function lead(c: Card) {
   const paid = sum(c.bills),
     expected = sum(c.orders);
   switch (c.kind) {
+    case "exchange":
+      return (
+        "疑似换单，原款 " +
+        cash(-(c.exchange?.refund.cents || 0)) +
+        " 加补差 " +
+        cash(paid) +
+        " 可付新单 " +
+        cash(expected)
+      );
     case "duplicate":
       return "两条 " + cash(expected) + " 的收款记录，是否收了两次？";
     case "short":
       return "系统记了 " + cash(expected) + "，相近时间只收到 " + cash(paid);
+    case "overpay":
+      return "订单 " + cash(expected) + "，可能对应 " + cash(paid);
     case "combine":
       return (
         "同一客户的 " +
@@ -389,12 +645,25 @@ export default function Analysis(props: Props) {
     refresh: reload,
   } = useFinance<Result>("sqb/analysis", { day: props.day });
   const [focus, show] = useState<string>();
+  const adjusted = !!(
+    props.explained ||
+    props.exchangeAdjustment ||
+    props.duplicateAdjustment
+  );
+  const raw = props.cash - props.system;
   if (!data)
     return (
       <section className="sqba-lead">
         <h2>
-          当日差额　
-          <Difference value={props.cash - props.system} />
+          {adjusted ? "剩余差额" : "当日差额"}　
+          <Difference
+            value={
+              raw -
+              props.explained +
+              (props.exchangeAdjustment || 0) +
+              (props.duplicateAdjustment || 0)
+            }
+          />
         </h2>
         <p>
           收钱吧净收 ¥{money(props.cash)}　系统净收 ¥{money(props.system)}
@@ -403,10 +672,20 @@ export default function Analysis(props: Props) {
       </section>
     );
   const plan = data.cards.filter((c) => data.plan.includes(c.id));
+  const exchanges = data.cards
+    .filter(
+      (c): c is Card & { exchange: NonNullable<Card["exchange"]> } =>
+        !!c.exchange
+    )
+    .sort(
+      (a, b) =>
+        Number(!data.plan.includes(a.id)) - Number(!data.plan.includes(b.id)) ||
+        Math.abs(b.difference) - Math.abs(a.difference)
+    );
   const possible = plan
-    .filter((c) => c.difference)
+    .filter((c) => !c.exchange && c.difference)
     .sort((a, b) => Math.abs(b.difference) - Math.abs(a.difference));
-  const exact = plan.filter((c) => !c.difference);
+  const exact = plan.filter((c) => !c.exchange && !c.difference);
   const remaining = data.negative + data.positive;
   const complete = possible.reduce((a, c) => a + c.difference, 0) === remaining;
   const disputed = data.cards.filter((c) => c.kind === "contested").length;
@@ -424,7 +703,7 @@ export default function Analysis(props: Props) {
         <header>
           <div>
             <small>
-              {props.day} · {props.explained ? "跨日抵消后" : "当日核对结果"}
+              {props.day} · {adjusted ? "核验后剩余差额" : "当日核对结果"}
             </small>
             <h2>
               {remaining ? (
@@ -437,13 +716,16 @@ export default function Analysis(props: Props) {
               )}
             </h2>
           </div>
-          <Button
-            type="primary"
-            icon={<SearchOutlined />}
-            onClick={() => show("")}
-          >
-            排查分析
-          </Button>
+          <div className="sqba-actions">
+            {props.manage && <Button onClick={props.merge}>合并付款</Button>}
+            <Button
+              type="primary"
+              icon={<SearchOutlined />}
+              onClick={() => show("")}
+            >
+              排查分析
+            </Button>
+          </div>
         </header>
         <div className="sqba-equation">
           <span>
@@ -452,21 +734,80 @@ export default function Analysis(props: Props) {
           <span>
             系统记录净收 <b>¥{money(props.system)}</b>
           </span>
-          {!!props.explained && (
-            <span>
-              原始差额 <Difference value={data.difference} />
-              　已核验 <Difference value={props.explained} />
-            </span>
+          {adjusted && (
+            <>
+              <span>
+                原始差额 <Difference value={raw} />
+              </span>
+              {!!props.explained && (
+                <span>
+                  跨日核验调整 <Difference value={-props.explained} />
+                </span>
+              )}
+              {!!props.duplicateAdjustment && (
+                <span>
+                  重复派单已冲减{" "}
+                  <Difference value={props.duplicateAdjustment} />
+                </span>
+              )}
+              {!!props.exchangeAdjustment && (
+                <span>
+                  已核实换单抵用 <Difference value={props.exchangeAdjustment} />
+                </span>
+              )}
+              <span>
+                剩余差额 <Difference value={remaining} />
+              </span>
+            </>
           )}
         </div>
+        {!!exchanges.length && (
+          <div className="sqba-exchange-lead">
+            <h3>优先核实换单 · {exchanges.length} 条线索</h3>
+            <p>
+              请确认原款是否退回客户。换单线索可能与其他候选重叠，不会自动抵消。
+            </p>
+            {exchanges.slice(0, 3).map((c, i) => (
+              <div key={c.id} className="sqba-line">
+                <em>{i + 1}</em>
+                <div>
+                  <b>{lead(c)}</b>
+                  <small>
+                    原单 {c.exchange.refund.serial} · 新单 {c.orders[0]?.serial}
+                  </small>
+                  <div>
+                    {refundLabel(c.exchange)} ·{" "}
+                    {c.exchange.included ? "系统净收已扣减" : "系统净收未扣减"}
+                  </div>
+                </div>
+                <b>
+                  {c.difference ? (
+                    <Difference value={c.difference} />
+                  ) : (
+                    "金额相符"
+                  )}
+                </b>
+                <Button onClick={() => show(c.id)}>查换单</Button>
+              </div>
+            ))}
+            {exchanges.length > 3 && (
+              <Button type="link" onClick={() => show(names.exchange)}>
+                查看全部换单线索
+              </Button>
+            )}
+          </div>
+        )}
         {!!possible.length && (
           <>
-            <h3>先查这 {possible.length} 处</h3>
+            <h3>
+              {exchanges.length ? "其他需排查的" : "先查这"} {possible.length}{" "}
+              处
+            </h3>
             <p>
               {exact.length
                 ? "假如 " + exact.length + " 组金额吻合的记录确实对应，"
                 : ""}
-              {complete
+              {complete && !exchanges.length
                 ? "下面几笔可以解释当前差额。"
                 : "这些是需要优先核实的线索。"}
               请核对付款凭证，暂不能认定漏收。
@@ -521,7 +862,7 @@ export default function Analysis(props: Props) {
         open={focus !== undefined}
         footer={null}
         onCancel={() => show(undefined)}
-        destroyOnClose
+        destroyOnHidden
         centered
       >
         {focus !== undefined && (
@@ -530,9 +871,9 @@ export default function Analysis(props: Props) {
             data={data}
             focus={focus}
             reload={reload}
-            follow={(key) => {
+            follow={(key, cardId) => {
               show(undefined);
-              props.follow(key);
+              props.follow(key, cardId);
             }}
             inspect={(day, q) => {
               show(undefined);

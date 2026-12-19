@@ -14,7 +14,9 @@ import {
 } from "antd";
 import dayjs from "dayjs";
 import { useEffect, useState } from "react";
+import CustomerBalance from "./CustomerBalance";
 import { Difference } from "./Difference";
+import DuplicateVoid from "./DuplicateVoid";
 import { money, today, useFinance } from "./shared";
 import type { Row } from "./Statement";
 
@@ -28,6 +30,7 @@ type Step = {
   reference?: string;
 };
 type Item = {
+  cardId?: string;
   caseId: string;
   day: string;
   row: Row;
@@ -71,6 +74,9 @@ const actionNames: Record<string, string> = {
   investigate: "跟进核查",
   reported: "登记补收",
   verified: "确认抵消",
+  balance_note: "客服余额备注",
+  balance_credit: "多付款已充值",
+  duplicate_void: "重复派单已冲减",
 };
 export default function FollowUp({
   day,
@@ -81,7 +87,7 @@ export default function FollowUp({
   request,
   consumed,
 }: {
-  request?: { key: string };
+  request?: { key: string; cardId?: string };
   consumed: () => void;
   day: string;
   manage: boolean;
@@ -93,7 +99,10 @@ export default function FollowUp({
     data,
     placeholder,
     refresh: reload,
-  } = useFinance<{ items: Item[]; archive: Item[] }>("sqb/backlog", { day });
+  } = useFinance<{ items: Item[]; archive: Item[]; canCorrect?: boolean }>(
+    "sqb/backlog",
+    { day }
+  );
   const [q, search] = useState(""),
     [filter, choose] = useState("全部"),
     [page, paginate] = useState(1),
@@ -101,9 +110,11 @@ export default function FollowUp({
     [note, write] = useState(""),
     [paidDay, date] = useState(today()),
     [reference, ref] = useState(""),
+    [editing, edit] = useState(false),
     [busy, working] = useState(false),
     [action, change] = useState("investigate");
   const show = (i: Item) => {
+    edit(false);
     open(i);
     write("");
     date(latest(i)?.paidDay || today());
@@ -122,7 +133,7 @@ export default function FollowUp({
       (i) =>
         i.row.receipt?.id === request.key || i.row.bill?.key === request.key
     );
-    if (item) show(item);
+    if (item) show({ ...item, cardId: request.cardId });
     else message.info("待办已变化，请刷新后重查");
     consumed();
   }, [request, data]);
@@ -134,15 +145,27 @@ export default function FollowUp({
       </section>
     );
   const items = data.items;
-  const list = (filter === "已处理" ? data.archive : items).filter((i) => {
+  const held = data.archive.filter((i) => latest(i)?.action === "balance_note");
+  const list = (
+    filter === "客服余额备注"
+      ? held
+      : filter === "已处理"
+      ? data.archive
+      : items
+  ).filter((i) => {
     const r = i.row;
     return (
       (filter === "全部" ||
+        filter === "客服余额备注" ||
         filter === state(i) ||
         (filter === "系统金额较高" && amount(r) < 0) ||
         (filter === "流水多出" && amount(r) > 0)) &&
       [
         i.day,
+        r.balance?.gameId,
+        r.balance?.memberCode,
+        r.balance?.rechargeNo,
+        ...(r.balance?.serials || []),
         r.receipt?.serial,
         r.receipt?.staff,
         ...(r.bill?.refs || []),
@@ -216,10 +239,28 @@ export default function FollowUp({
         历史和当天待办 · {items.length} 条未核实　
         {items.filter((i) => latest(i)?.action === "reported").length}{" "}
         笔补收待复核
+        {!!held.length && (
+          <>
+            　客服留存 {held.length} 笔 · ¥
+            {money(held.reduce((n, i) => n + (i.row.balance?.cents || 0), 0))}
+          </>
+        )}
       </summary>
       <section>
         <header>
           <h2>所有日期的待办</h2>
+          {!!held.length && (
+            <Button
+              size="small"
+              onClick={() => {
+                choose("客服余额备注");
+                search("");
+                paginate(1);
+              }}
+            >
+              查看留存款
+            </Button>
+          )}
           <Button size="small" onClick={reload}>
             刷新待办
           </Button>
@@ -240,6 +281,7 @@ export default function FollowUp({
               "待复核",
               "待确认",
               "记录变化",
+              "客服余额备注",
               "已处理",
             ].map((value) => ({ value, label: value }))}
             onChange={(v) => {
@@ -249,7 +291,7 @@ export default function FollowUp({
           />
           <Input.Search
             allowClear
-            placeholder="订单号、流水号、经手人或备注"
+            placeholder="订单号、游戏 ID、流水号或备注"
             value={q}
             onChange={(e) => {
               search(e.target.value);
@@ -263,13 +305,25 @@ export default function FollowUp({
         {list.slice((page - 1) * 6, page * 6).map((i) => (
           <div className="follow-row" key={i.caseId}>
             <div>
-              <Tag color={i.evidence ? "blue" : "orange"}>{state(i)}</Tag>
+              <Tag color={i.evidence ? "blue" : "orange"}>
+                {latest(i)?.action === "balance_note"
+                  ? "已留存，未充值"
+                  : state(i)}
+              </Tag>
               {i.day}
-              <small>{reason(i.row)}</small>
+              <small>
+                {i.row.balance
+                  ? actionNames[latest(i)?.action || ""]
+                  : reason(i.row)}
+              </small>
             </div>
             <div>
               <b>
-                {order(i.row.receipt) || i.row.bill?.refs[0] || "原记录已变化"}
+                {i.row.balance
+                  ? "游戏 ID " + i.row.balance.gameId
+                  : order(i.row.receipt) ||
+                    i.row.bill?.refs[0] ||
+                    "原记录已变化"}
               </b>
               <small>
                 {(i.row.receipt || i.row.bill)?.time.slice(11)}　
@@ -282,7 +336,11 @@ export default function FollowUp({
               ))}
             </div>
             <div>
-              <Difference value={amount(i.row)} />
+              {i.row.balance ? (
+                <b>¥{money(i.row.balance.cents)}</b>
+              ) : (
+                <Difference value={amount(i.row)} />
+              )}
               <small>
                 {i.warning ||
                   (i.evidence ? "已找到唯一同额流水" : latest(i)?.note)}
@@ -310,24 +368,78 @@ export default function FollowUp({
         >
           {active && r && (
             <div className="sqb-detail">
-              <h3>
-                {active.day}　<Difference value={amount(r)} />
-              </h3>
-              <p>
-                {reason(r)}　{order(r.receipt)}　{r.receipt?.staff}
-              </p>
-              <p>
-                系统{" "}
-                {r.receipt
-                  ? "¥" + money(r.receipt.cents) + " · " + r.receipt.time
-                  : "—"}
-                <br />
-                收钱吧{" "}
-                {r.bill ? "¥" + money(r.bill.cents) + " · " + r.bill.time : "—"}
-                <br />
-                {r.bill?.refs.join(" / ")}
-              </p>
-              {!active.closed && (
+              {manage &&
+                !active.stale &&
+                r.bill &&
+                r.bill.cents > 0 &&
+                ((!active.closed && r.status === "billOnly") ||
+                  latest(active)?.action === "balance_note") && (
+                  <CustomerBalance
+                    key={active.caseId}
+                    item={{
+                      day: active.day,
+                      caseId: active.caseId,
+                      version: latest(active)?.version || 0,
+                      cardId: active.cardId,
+                    }}
+                    busy={busy}
+                    working={working}
+                    canOpen={canOpen}
+                    editing={editing}
+                    edit={edit}
+                    done={() => {
+                      open(undefined);
+                      paginate(1);
+                      refresh();
+                    }}
+                  />
+                )}
+              {r.balance ? (
+                <p>
+                  {active.day} · 游戏 ID {r.balance.gameId} ·{" "}
+                  {actionNames[latest(active)?.action || ""]} ¥
+                  {money(r.balance.cents)}
+                  <br />
+                  {r.balance.serials.join("、")}
+                  {r.balance.memberCode && (
+                    <>
+                      <br />
+                      会员 {r.balance.memberCode} · {r.balance.rechargeNo}
+                    </>
+                  )}
+                </p>
+              ) : (
+                !active.cardId &&
+                !editing && (
+                  <>
+                    <h3>
+                      {active.day}　
+                      {r.status === "billOnly" && r.bill && r.bill.cents > 0 ? (
+                        " · 流水 ¥" + money(r.bill.cents)
+                      ) : (
+                        <Difference value={amount(r)} />
+                      )}
+                    </h3>
+                    <p>
+                      {reason(r)}　{order(r.receipt)}　{r.receipt?.staff}
+                    </p>
+                    <p>
+                      系统{" "}
+                      {r.receipt
+                        ? "¥" + money(r.receipt.cents) + " · " + r.receipt.time
+                        : "—"}
+                      <br />
+                      收钱吧{" "}
+                      {r.bill
+                        ? "¥" + money(r.bill.cents) + " · " + r.bill.time
+                        : "—"}
+                      <br />
+                      {r.bill?.refs.join(" / ")}
+                    </p>
+                  </>
+                )
+              )}
+              {!active.closed && !editing && (
                 <Button
                   disabled={busy}
                   onClick={() => {
@@ -365,7 +477,33 @@ export default function FollowUp({
                   }
                 />
               )}
-              {manage && !active.closed && !active.stale && (
+              {manage &&
+                data.canCorrect &&
+                !active.closed &&
+                !active.stale &&
+                canReport &&
+                r.status === "systemOnly" &&
+                latest(active)?.action !== "reported" && (
+                  <DuplicateVoid
+                    key={active.caseId}
+                    item={{
+                      caseId: active.caseId,
+                      day: active.day,
+                      version: latest(active)?.version || 0,
+                    }}
+                    busy={busy}
+                    working={working}
+                    canOpen={canOpen}
+                    editing={editing}
+                    edit={edit}
+                    done={() => {
+                      open(undefined);
+                      paginate(1);
+                      refresh();
+                    }}
+                  />
+                )}
+              {manage && !editing && !active.closed && !active.stale && (
                 <>
                   <h3>本次处理</h3>
                   <Space direction="vertical" style={{ width: "100%" }}>

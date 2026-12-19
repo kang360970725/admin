@@ -254,3 +254,58 @@
     padding: 0 18px;
   }
 }
+.sqb-analysis {
+  .sqba-exchange {
+    margin: 12px 0;
+    min-width: 0;
+    .sqba-entry > div {
+      min-width: 0;
+    }
+    .sqba-exchange-source {
+      display: flex;
+      gap: 6px 12px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    .sqba-related {
+      line-height: 1.6;
+      p {
+        margin: 6px 0;
+      }
+    }
+  }
+  .sqba-exchange-form {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+    input {
+      margin-top: 4px;
+    }
+  }
+  footer > div {
+    flex-wrap: wrap;
+  }
+}
+.sqba-lead .sqba-exchange-lead {
+  border-radius: 12px;
+  background: rgba(129, 90, 220, 0.07);
+  padding: 14px 14px 0;
+  margin-bottom: 18px;
+  overflow-wrap: anywhere;
+  .sqba-line {
+    min-width: 0;
+    > div {
+      min-width: 0;
+    }
+  }
+  @media (max-width: 680px) {
+    padding: 12px 12px 0;
+    .sqba-line {
+      grid-template-columns: minmax(0, 1fr) auto;
+      > b {
+        font-size: 16px;
+      }
+    }
+  }
+}
