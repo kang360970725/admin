@@ -13,7 +13,7 @@ import {
   message,
 } from "antd";
 import dayjs from "dayjs";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Difference } from "./Difference";
 import { money, today, useFinance } from "./shared";
 import type { Row } from "./Statement";
@@ -78,7 +78,11 @@ export default function FollowUp({
   canOpen,
   refresh,
   inspect,
+  request,
+  consumed,
 }: {
+  request?: { key: string };
+  consumed: () => void;
   day: string;
   manage: boolean;
   canOpen: boolean;
@@ -99,6 +103,29 @@ export default function FollowUp({
     [reference, ref] = useState(""),
     [busy, working] = useState(false),
     [action, change] = useState("investigate");
+  const show = (i: Item) => {
+    open(i);
+    write("");
+    date(latest(i)?.paidDay || today());
+    ref(latest(i)?.reference || "");
+    change(
+      i.evidence
+        ? "verified"
+        : latest(i)?.action === "reported"
+        ? "reported"
+        : "investigate"
+    );
+  };
+  useEffect(() => {
+    if (!data || !request) return;
+    const item = data.items.find(
+      (i) =>
+        i.row.receipt?.id === request.key || i.row.bill?.key === request.key
+    );
+    if (item) show(item);
+    else message.info("待办已变化，请刷新后重查");
+    consumed();
+  }, [request, data]);
   if (!data)
     return (
       <section>
@@ -112,8 +139,8 @@ export default function FollowUp({
     return (
       (filter === "全部" ||
         filter === state(i) ||
-        (filter === "负差额" && amount(r) < 0) ||
-        (filter === "正差额" && amount(r) > 0)) &&
+        (filter === "系统金额较高" && amount(r) < 0) ||
+        (filter === "流水多出" && amount(r) > 0)) &&
       [
         i.day,
         r.receipt?.serial,
@@ -140,19 +167,6 @@ export default function FollowUp({
     ) : (
       r?.serial
     );
-  const show = (i: Item) => {
-    open(i);
-    write("");
-    date(latest(i)?.paidDay || today());
-    ref(latest(i)?.reference || "");
-    change(
-      i.evidence
-        ? "verified"
-        : latest(i)?.action === "reported"
-        ? "reported"
-        : "investigate"
-    );
-  };
   async function save() {
     if (!active || busy) return;
     working(true);
@@ -197,257 +211,244 @@ export default function FollowUp({
     (action === "reported" &&
       (!reference.trim() || paidDay <= (active?.day || "")));
   return (
-    <section className="sqb-follow">
-      <header>
-        <h2>跨日待核查 · {items.length} 条</h2>
-        <Button size="small" onClick={reload}>
-          刷新待办
-        </Button>
-      </header>
-      <div className="follow-stats">
-        <div>
-          待查负差额
-          <b>
-            <Difference
-              value={items.reduce((n, i) => n + Math.min(0, amount(i.row)), 0)}
-            />
-          </b>
-        </div>
-        <div>
-          待查正差额
-          <b>
-            <Difference
-              value={items.reduce((n, i) => n + Math.max(0, amount(i.row)), 0)}
-            />
-          </b>
-        </div>
-        <div>
-          已报补收，尚未抵消
-          <b>
-            {items.filter((i) => latest(i)?.action === "reported").length} 笔
-          </b>
-        </div>
-      </div>
-      <small>
-        覆盖所有已导入交易日，正负分列。时间试配有争议时保留双方记录，待查金额不代表已确认损失。
-      </small>
-      <div className="sqb-tools">
-        <Select
-          aria-label="跟进状态"
-          value={filter}
-          options={[
-            "全部",
-            "负差额",
-            "正差额",
-            "待核查",
-            "跟进中",
-            "待复核",
-            "待确认",
-            "记录变化",
-            "已处理",
-          ].map((value) => ({ value, label: value }))}
-          onChange={(v) => {
-            choose(v);
-            paginate(1);
-          }}
-        />
-        <Input.Search
-          allowClear
-          placeholder="订单号、流水号、经手人或备注"
-          value={q}
-          onChange={(e) => {
-            search(e.target.value);
-            paginate(1);
-          }}
-        />
-      </div>
-      {!list.length && (
-        <p>{items.length ? "当前筛选没有结果" : "暂无待核查记录"}</p>
-      )}
-      {list.slice((page - 1) * 6, page * 6).map((i) => (
-        <div className="follow-row" key={i.caseId}>
-          <div>
-            <Tag color={i.evidence ? "blue" : "orange"}>{state(i)}</Tag>
-            {i.day}
-            <small>{reason(i.row)}</small>
-          </div>
-          <div>
-            <b>
-              {order(i.row.receipt) || i.row.bill?.refs[0] || "原记录已变化"}
-            </b>
-            <small>
-              {(i.row.receipt || i.row.bill)?.time.slice(11)}　
-              {i.row.receipt?.staff}
-            </small>
-            {i.row.candidates?.slice(0, 3).map((c) => (
-              <small key={c.id}>
-                候选 {order(c)} · {c.staff}
-              </small>
-            ))}
-          </div>
-          <div>
-            <Difference value={amount(i.row)} />
-            <small>
-              {i.warning ||
-                (i.evidence ? "已找到唯一同额流水" : latest(i)?.note)}
-            </small>
-          </div>
-          <Button onClick={() => show(i)}>
-            {manage ? "跟进核查" : "查看详情"}
+    <details className="sqb-follow sqba-fold">
+      <summary>
+        历史和当天待办 · {items.length} 条未核实　
+        {items.filter((i) => latest(i)?.action === "reported").length}{" "}
+        笔补收待复核
+      </summary>
+      <section>
+        <header>
+          <h2>所有日期的待办</h2>
+          <Button size="small" onClick={reload}>
+            刷新待办
           </Button>
+        </header>
+        <small>
+          每笔订单和流水分别列出。补收后在这里登记，核验到账后才会抵消。
+        </small>
+        <div className="sqb-tools">
+          <Select
+            aria-label="跟进状态"
+            value={filter}
+            options={[
+              "全部",
+              "系统金额较高",
+              "流水多出",
+              "待核查",
+              "跟进中",
+              "待复核",
+              "待确认",
+              "记录变化",
+              "已处理",
+            ].map((value) => ({ value, label: value }))}
+            onChange={(v) => {
+              choose(v);
+              paginate(1);
+            }}
+          />
+          <Input.Search
+            allowClear
+            placeholder="订单号、流水号、经手人或备注"
+            value={q}
+            onChange={(e) => {
+              search(e.target.value);
+              paginate(1);
+            }}
+          />
         </div>
-      ))}
-      <Pagination
-        size="small"
-        current={page}
-        pageSize={6}
-        total={list.length}
-        hideOnSinglePage
-        showSizeChanger={false}
-        onChange={paginate}
-      />
-      <Drawer
-        open={!!active}
-        width={480}
-        title="差额跟进"
-        onClose={() => !busy && open(undefined)}
-      >
-        {active && r && (
-          <div className="sqb-detail">
-            <h3>
-              {active.day}　<Difference value={amount(r)} />
-            </h3>
-            <p>
-              {reason(r)}　{order(r.receipt)}　{r.receipt?.staff}
-            </p>
-            <p>
-              系统{" "}
-              {r.receipt
-                ? "¥" + money(r.receipt.cents) + " · " + r.receipt.time
-                : "—"}
-              <br />
-              收钱吧{" "}
-              {r.bill ? "¥" + money(r.bill.cents) + " · " + r.bill.time : "—"}
-              <br />
-              {r.bill?.refs.join(" / ")}
-            </p>
-            {!active.closed && (
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  open(undefined);
-                  inspect(active);
-                }}
-              >
-                查看当日明细与匹配候选
-              </Button>
-            )}
-            <h3>跟进记录</h3>
-            {!active.steps.length && <p>尚未跟进</p>}
-            {active.steps.map((s) => (
-              <p key={s.version}>
-                {dayjs(s.createdAt).format("YYYY-MM-DD HH:mm")} · 操作人 #
-                {s.operatorId} · {actionNames[s.action]}
-                <br />
-                {s.paidDay} {s.reference} {s.note}
-              </p>
-            ))}
-            {active.warning && (
-              <Alert showIcon type="warning" message={active.warning} />
-            )}
-            {active.evidence && (
-              <Alert
-                type="info"
-                showIcon
-                message="已找到未占用的云端流水，请复核付款凭证"
-                description={
-                  <>
-                    {active.evidence.time}　¥{money(active.evidence.cents)}
-                    <br />
-                    {active.evidence.refs.join(" / ")}
-                  </>
-                }
-              />
-            )}
-            {manage && !active.closed && !active.stale && (
-              <>
-                <h3>本次处理</h3>
-                <Space direction="vertical" style={{ width: "100%" }}>
-                  <Select
-                    aria-label="处理方式"
-                    style={{ width: "100%" }}
-                    value={action}
-                    onChange={change}
-                    options={Object.entries(actionNames)
-                      .filter(
-                        ([a]) =>
-                          (a === "investigate" &&
-                            latest(active)?.action !== "reported") ||
-                          (a === "reported" && canReport) ||
-                          (a === "verified" && active.evidence)
-                      )
-                      .map(([value, label]) => ({ value, label }))}
-                  />
-                  {action === "reported" && (
-                    <>
-                      <DatePicker
-                        aria-label="补收日期"
-                        allowClear={false}
-                        value={dayjs(paidDay)}
-                        disabledDate={(d) =>
-                          d.format("YYYY-MM-DD") <= active.day ||
-                          d.format("YYYY-MM-DD") > today()
-                        }
-                        onChange={(d) => d && date(d.format("YYYY-MM-DD"))}
-                      />
-                      <Input
-                        value={reference}
-                        maxLength={128}
-                        onChange={(e) => ref(e.target.value)}
-                        placeholder="收钱吧完整流水号"
-                      />
-                      <small>
-                        应补 ¥{money(-amount(r))}
-                        。登记不会抵消，待补收日流水同步后复核。
-                      </small>
-                    </>
-                  )}
-                  <Input.TextArea
-                    rows={3}
-                    maxLength={200}
-                    value={note}
-                    onChange={(e) => write(e.target.value)}
-                    placeholder="填写核查依据、收款凭证或跟进情况"
-                  />
-                  {action === "verified" ? (
-                    <Popconfirm
-                      title="确认凭证与此订单一致并抵消？"
-                      description="同时核销两日对应差额，保留原始账单和核查记录。"
-                      onConfirm={save}
-                      disabled={disabled}
-                    >
-                      <Button type="primary" disabled={disabled} loading={busy}>
-                        核验并抵消
-                      </Button>
-                    </Popconfirm>
-                  ) : (
-                    <Button
-                      type="primary"
-                      disabled={disabled}
-                      loading={busy}
-                      onClick={save}
-                    >
-                      {action === "reported"
-                        ? "登记补收，等待复核"
-                        : "保存跟进记录"}
-                    </Button>
-                  )}
-                </Space>
-              </>
-            )}
-          </div>
+        {!list.length && (
+          <p>{items.length ? "当前筛选没有结果" : "暂无待核查记录"}</p>
         )}
-      </Drawer>
-    </section>
+        {list.slice((page - 1) * 6, page * 6).map((i) => (
+          <div className="follow-row" key={i.caseId}>
+            <div>
+              <Tag color={i.evidence ? "blue" : "orange"}>{state(i)}</Tag>
+              {i.day}
+              <small>{reason(i.row)}</small>
+            </div>
+            <div>
+              <b>
+                {order(i.row.receipt) || i.row.bill?.refs[0] || "原记录已变化"}
+              </b>
+              <small>
+                {(i.row.receipt || i.row.bill)?.time.slice(11)}　
+                {i.row.receipt?.staff}
+              </small>
+              {i.row.candidates?.slice(0, 3).map((c) => (
+                <small key={c.id}>
+                  候选 {order(c)} · {c.staff}
+                </small>
+              ))}
+            </div>
+            <div>
+              <Difference value={amount(i.row)} />
+              <small>
+                {i.warning ||
+                  (i.evidence ? "已找到唯一同额流水" : latest(i)?.note)}
+              </small>
+            </div>
+            <Button onClick={() => show(i)}>
+              {manage ? "跟进核查" : "查看详情"}
+            </Button>
+          </div>
+        ))}
+        <Pagination
+          size="small"
+          current={page}
+          pageSize={6}
+          total={list.length}
+          hideOnSinglePage
+          showSizeChanger={false}
+          onChange={paginate}
+        />
+        <Drawer
+          open={!!active}
+          width={480}
+          title="差额跟进"
+          onClose={() => !busy && open(undefined)}
+        >
+          {active && r && (
+            <div className="sqb-detail">
+              <h3>
+                {active.day}　<Difference value={amount(r)} />
+              </h3>
+              <p>
+                {reason(r)}　{order(r.receipt)}　{r.receipt?.staff}
+              </p>
+              <p>
+                系统{" "}
+                {r.receipt
+                  ? "¥" + money(r.receipt.cents) + " · " + r.receipt.time
+                  : "—"}
+                <br />
+                收钱吧{" "}
+                {r.bill ? "¥" + money(r.bill.cents) + " · " + r.bill.time : "—"}
+                <br />
+                {r.bill?.refs.join(" / ")}
+              </p>
+              {!active.closed && (
+                <Button
+                  disabled={busy}
+                  onClick={() => {
+                    open(undefined);
+                    inspect(active);
+                  }}
+                >
+                  查看当日明细与匹配候选
+                </Button>
+              )}
+              <h3>跟进记录</h3>
+              {!active.steps.length && <p>尚未跟进</p>}
+              {active.steps.map((s) => (
+                <p key={s.version}>
+                  {dayjs(s.createdAt).format("YYYY-MM-DD HH:mm")} · 操作人 #
+                  {s.operatorId} · {actionNames[s.action]}
+                  <br />
+                  {s.paidDay} {s.reference} {s.note}
+                </p>
+              ))}
+              {active.warning && (
+                <Alert showIcon type="warning" message={active.warning} />
+              )}
+              {active.evidence && (
+                <Alert
+                  type="info"
+                  showIcon
+                  message="已找到未占用的云端流水，请复核付款凭证"
+                  description={
+                    <>
+                      {active.evidence.time}　¥{money(active.evidence.cents)}
+                      <br />
+                      {active.evidence.refs.join(" / ")}
+                    </>
+                  }
+                />
+              )}
+              {manage && !active.closed && !active.stale && (
+                <>
+                  <h3>本次处理</h3>
+                  <Space direction="vertical" style={{ width: "100%" }}>
+                    <Select
+                      aria-label="处理方式"
+                      style={{ width: "100%" }}
+                      value={action}
+                      onChange={change}
+                      options={Object.entries(actionNames)
+                        .filter(
+                          ([a]) =>
+                            (a === "investigate" &&
+                              latest(active)?.action !== "reported") ||
+                            (a === "reported" && canReport) ||
+                            (a === "verified" && active.evidence)
+                        )
+                        .map(([value, label]) => ({ value, label }))}
+                    />
+                    {action === "reported" && (
+                      <>
+                        <DatePicker
+                          aria-label="补收日期"
+                          allowClear={false}
+                          value={dayjs(paidDay)}
+                          disabledDate={(d) =>
+                            d.format("YYYY-MM-DD") <= active.day ||
+                            d.format("YYYY-MM-DD") > today()
+                          }
+                          onChange={(d) => d && date(d.format("YYYY-MM-DD"))}
+                        />
+                        <Input
+                          value={reference}
+                          maxLength={128}
+                          onChange={(e) => ref(e.target.value)}
+                          placeholder="收钱吧完整流水号"
+                        />
+                        <small>
+                          应补 ¥{money(-amount(r))}
+                          。登记不会抵消，待补收日流水同步后复核。
+                        </small>
+                      </>
+                    )}
+                    <Input.TextArea
+                      rows={3}
+                      maxLength={200}
+                      value={note}
+                      onChange={(e) => write(e.target.value)}
+                      placeholder="填写核查依据、收款凭证或跟进情况"
+                    />
+                    {action === "verified" ? (
+                      <Popconfirm
+                        title="确认凭证与此订单一致并抵消？"
+                        description="同时核销两日对应差额，保留原始账单和核查记录。"
+                        onConfirm={save}
+                        disabled={disabled}
+                      >
+                        <Button
+                          type="primary"
+                          disabled={disabled}
+                          loading={busy}
+                        >
+                          核验并抵消
+                        </Button>
+                      </Popconfirm>
+                    ) : (
+                      <Button
+                        type="primary"
+                        disabled={disabled}
+                        loading={busy}
+                        onClick={save}
+                      >
+                        {action === "reported"
+                          ? "登记补收，等待复核"
+                          : "保存跟进记录"}
+                      </Button>
+                    )}
+                  </Space>
+                </>
+              )}
+            </div>
+          )}
+        </Drawer>
+      </section>
+    </details>
   );
 }

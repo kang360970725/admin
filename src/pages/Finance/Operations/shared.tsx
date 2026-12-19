@@ -9,7 +9,12 @@ export const money = (n: number) =>
     maximumFractionDigits: 2,
   });
 export function useFinance<T>(
-  path: "operations" | "expenses/list" | "sqb/list" | "sqb/backlog",
+  path:
+    | "operations"
+    | "expenses/list"
+    | "sqb/list"
+    | "sqb/backlog"
+    | "sqb/analysis",
   params: object
 ) {
   const [version, setVersion] = useState(0),

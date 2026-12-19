@@ -21,7 +21,8 @@ import {
   message,
 } from "antd";
 import dayjs from "dayjs";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Analysis from "./Analysis";
 import { Difference, PreviousUnpaid, type Previous } from "./Difference";
 import FollowUp from "./FollowUp";
 import "./operations.less";
@@ -105,6 +106,7 @@ const kindName = (r?: Order) => (r ? kinds[r.kind || ""] || "系统收款" : "")
 const orderText = (r?: Order) =>
   r ? [kindName(r), r.serial].join(" · ") : "—";
 const labels: Record<string, string> = {
+  grouped: "组合已核验",
   recovered: "补收已核验",
   offset: "时间试配",
   ambiguous: "多笔争用",
@@ -117,7 +119,7 @@ const labels: Record<string, string> = {
   changed: "仍有差异",
 };
 const problem = (r: Row) =>
-  !["matched", "reviewed", "offset", "recovered"].includes(r.status);
+  !["matched", "reviewed", "offset", "recovered", "grouped"].includes(r.status);
 const amount = (n?: number | null) => (n == null ? "—" : money(n));
 const errorText = (e: any) =>
   e?.response?.data?.message ||
@@ -223,6 +225,16 @@ export default function Statement() {
     refresh: refreshDay,
     placeholder,
   } = useFinance<Totals & { rows: Row[] }>("sqb/list", { day });
+  const [request, follow] = useState<{ key: string }>();
+  const [jump, setJump] = useState(false);
+  useEffect(() => {
+    if (!jump || data?.day !== day) return;
+    const heading = document.getElementById("sqb-transactions");
+    const panel = heading?.closest("details");
+    if (panel) panel.open = true;
+    heading?.scrollIntoView({ behavior: "smooth" });
+    setJump(false);
+  }, [data, day, jump]);
   const [revision, bump] = useState(0);
   const refresh = () => {
     refreshDay();
@@ -252,7 +264,7 @@ export default function Statement() {
           .includes(q.trim().toLowerCase())
     );
   const system = all.reduce((a, r) => a + (r.receipt?.cents || 0), 0);
-  const difference = data?.count ? data.gross - data.refund - system : null;
+
   const explained = all.reduce(
     (s, r) =>
       r.status === "recovered"
@@ -260,7 +272,7 @@ export default function Statement() {
         : s,
     0
   );
-  const unresolved = difference === null ? null : difference - explained;
+
   const breakdown = Object.entries(kinds).map(([kind, label]) => {
     const entries = all.filter((r) => r.receipt?.kind === kind);
     return {
@@ -432,7 +444,7 @@ export default function Statement() {
     <main className="funds sqb-book">
       <header>
         <div>
-          <h1>收钱吧逐笔对账</h1>北京时间 · 按交易日核对，导入不会重复记收入
+          <h1>收钱吧逐笔对账</h1>按北京时间核对每日收款
         </div>
         <Space wrap>
           <DatePicker
@@ -472,7 +484,7 @@ export default function Statement() {
           {manage && (
             <Button
               disabled={busy}
-              type="primary"
+              type={data?.count ? "default" : "primary"}
               icon={<UploadOutlined />}
               loading={busy && !active}
               onClick={() => input.current?.click()}
@@ -497,7 +509,7 @@ export default function Statement() {
           />
         </Space>
       </header>
-      {manage && mode && mode !== "off" && (
+      {manage && !data?.count && mode && mode !== "off" && (
         <p>
           云端采集 ·{" "}
           {mode === "preview"
@@ -517,8 +529,29 @@ export default function Statement() {
           </Button>
         </p>
       )}
+      {!!data?.count && data.day === day && (
+        <Analysis
+          key={day + revision}
+          follow={(key) => follow({ key })}
+          cash={data.gross - data.refund}
+          system={system}
+          explained={explained}
+          day={day}
+          manage={manage}
+          canOpen={canViewOrderDetail}
+          refresh={refresh}
+          inspect={(d, q) => {
+            setDay(d);
+            pick("all");
+            setQ(q);
+            setJump(true);
+          }}
+        />
+      )}
       {data && (
         <FollowUp
+          request={request}
+          consumed={() => follow(undefined)}
           key={day + revision}
           day={day}
           manage={manage}
@@ -552,215 +585,173 @@ export default function Statement() {
               }
             />
           )}
-          <section className="sqb-stats">
-            <div>
-              账单净收 · {data.count} 笔
-              <b>{data.count ? money(data.gross - data.refund) : "—"}</b>
-              <small>
-                收款 {money(data.gross)}　退款 {money(data.refund)}
-              </small>
-            </div>
-            <div>
-              系统净收<b>{money(system)}</b>
-              <small>含人工收款与手工充值</small>
-            </div>
-            <div>
-              净差额
-              <b>
-                <Difference value={difference} />
-              </b>
-              <small>账单减系统</small>
-            </div>
-            <div>
-              账单手续费
-              <b>
-                {data.count && data.unknown !== data.count
-                  ? money(data.fee)
-                  : "—"}
-              </b>
-              <small>
-                {data.unknown ? data.unknown + " 笔未提供手续费" : "未计入支出"}
-              </small>
-            </div>
-          </section>
-          {breakdown.some((item) => item.count) && (
-            <section className="sqb-kinds" aria-label="系统收支分类">
-              {breakdown.map((item) => (
-                <div key={item.label}>
-                  <small>
-                    {item.label} · {item.count} 笔
-                  </small>
-                  <strong>{money(item.cents)}</strong>
-                </div>
-              ))}
-            </section>
-          )}
-          {difference !== null && (
-            <Alert
-              showIcon
-              style={{ marginBottom: 16 }}
-              type={
-                issues.length || unresolved
-                  ? "warning"
-                  : difference
-                  ? "info"
-                  : "success"
-              }
-              message={
-                issues.length || unresolved
-                  ? "待人工核查"
-                  : difference
-                  ? "补收已核验，原始差额保留"
-                  : all.some((r) => r.status === "offset")
-                  ? "净额一致，含时间试配"
-                  : "已核平"
-              }
-              description={
-                <span>
-                  待核查 {issues.length} 条　已核验抵消{" "}
-                  <Difference value={explained} />
-                  　待核实净额 <Difference value={unresolved} />
-                  　时间试配 {
-                    all.filter((r) => r.status === "offset").length
-                  }{" "}
-                  笔。处理记录不改动实际收支。
-                </span>
-              }
-            />
-          )}
-          <PreviousUnpaid
-            previous={data.previous}
-            canOpen={canViewOrderDetail}
-          />
-          <section>
-            <header>
-              <h2>{data.count ? "交易核查" : "系统收款记录（待同步）"}</h2>
-              <Button
-                disabled={!data.count || !filtered.length}
-                onClick={() => download(filtered, day)}
-              >
-                导出筛选结果
-              </Button>
-            </header>
-            <div className="sqb-tools">
-              <Select
-                aria-label="匹配状态"
-                value={status}
-                onChange={pick}
-                style={{ width: 158 }}
-                options={Object.entries({
-                  issues: "待核查记录",
-                  all: "全部记录",
-                  ...labels,
-                }).map(([value, label]) => ({
-                  value,
-                  label:
-                    label +
-                    " · " +
-                    (value === "all"
-                      ? all.length
-                      : value === "issues"
-                      ? issues.length
-                      : all.filter((r) => r.status === value).length),
-                }))}
-              />
-              <Input.Search
-                value={q}
-                allowClear
-                placeholder="搜索流水、订单号、类型或经手人"
-                onChange={(e) => {
-                  setQ(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </div>
-            {!filtered.length && (
-              <Empty
-                description={
-                  q
-                    ? "未找到相关流水"
-                    : status === "issues" && data.count
-                    ? "当天没有待核查记录"
-                    : "暂无符合条件的记录"
-                }
-              />
+          <details className="sqba-fold" open={!data.count}>
+            <summary>
+              查看当天全部记录 · 系统 {all.filter((r) => r.receipt).length}{" "}
+              笔，收钱吧 {data.count} 笔
+            </summary>
+            <p>
+              系统净收 ¥{money(system)}　
+              {data.count > 0 && (
+                <>
+                  收钱吧收款 ¥{money(data.gross)}　退款 ¥{money(data.refund)}
+                  　手续费{" "}
+                  {data.unknown === data.count
+                    ? "未提供"
+                    : "¥" + money(data.fee)}
+                </>
+              )}
+            </p>
+            {breakdown.some((item) => item.count) && (
+              <section className="sqb-kinds" aria-label="系统收支分类">
+                {breakdown.map((item) => (
+                  <div key={item.label}>
+                    <small>
+                      {item.label} · {item.count} 笔
+                    </small>
+                    <strong>{money(item.cents)}</strong>
+                  </div>
+                ))}
+              </section>
             )}
-            {filtered.slice((page - 1) * 15, page * 15).map((r, i) => (
-              <div className="sqb-item" key={i}>
-                <div>
-                  <Tag
-                    color={
-                      problem(r)
-                        ? r.status === "candidate"
-                          ? "orange"
-                          : "red"
-                        : "green"
-                    }
-                  >
-                    {labels[r.status]}
-                  </Tag>
-                  {(r.bill || r.receipt)?.time.slice(11)}
-                  <small>{ref(r)}</small>
-                  {r.basis && (
-                    <small>
-                      {r.basis === "dispatch" ? "首次派单" : "交易时间"}{" "}
-                      {r.at?.slice(11)}　相差 {Math.abs(r.delay || 0)} 秒
-                    </small>
-                  )}
-                  {r.status === "candidate" && (
-                    <small>
-                      {r.evidence === "reference" ? "流水号候选" : "同额候选"} ·{" "}
-                      {r.candidateCount ?? r.candidates?.length} 笔
-                      {r.candidates?.some((c) => c.shared) && " · 多笔争用"}
-                    </small>
-                  )}
-                </div>
-                <div>
-                  {kindName(r.receipt) || "系统订单"}
-                  <b>{r.receipt?.serial || "—"}</b>
-                  {!!data.count &&
-                    (r.bill?.cents || 0) !== (r.receipt?.cents || 0) && (
+            <PreviousUnpaid
+              previous={data.previous}
+              canOpen={canViewOrderDetail}
+            />
+            <section>
+              <header>
+                <h2 id="sqb-transactions">
+                  {data.count ? "交易核查" : "系统收款记录（待同步）"}
+                </h2>
+                <Button
+                  disabled={!data.count || !filtered.length}
+                  onClick={() => download(filtered, day)}
+                >
+                  导出筛选结果
+                </Button>
+              </header>
+              <div className="sqb-tools">
+                <Select
+                  aria-label="匹配状态"
+                  value={status}
+                  onChange={pick}
+                  style={{ width: 158 }}
+                  options={Object.entries({
+                    issues: "待核查记录",
+                    all: "全部记录",
+                    ...labels,
+                  }).map(([value, label]) => ({
+                    value,
+                    label:
+                      label +
+                      " · " +
+                      (value === "all"
+                        ? all.length
+                        : value === "issues"
+                        ? issues.length
+                        : all.filter((r) => r.status === value).length),
+                  }))}
+                />
+                <Input.Search
+                  value={q}
+                  allowClear
+                  placeholder="搜索流水、订单号、类型或经手人"
+                  onChange={(e) => {
+                    setQ(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </div>
+              {!filtered.length && (
+                <Empty
+                  description={
+                    q
+                      ? "未找到相关流水"
+                      : status === "issues" && data.count
+                      ? "当天没有待核查记录"
+                      : "暂无符合条件的记录"
+                  }
+                />
+              )}
+              {filtered.slice((page - 1) * 15, page * 15).map((r, i) => (
+                <div className="sqb-item" key={i}>
+                  <div>
+                    <Tag
+                      color={
+                        problem(r)
+                          ? r.status === "candidate"
+                            ? "orange"
+                            : "red"
+                          : "green"
+                      }
+                    >
+                      {labels[r.status]}
+                    </Tag>
+                    {(r.bill || r.receipt)?.time.slice(11)}
+                    <small>{ref(r)}</small>
+                    {r.basis && (
                       <small>
-                        差额{" "}
-                        <Difference
-                          value={(r.bill?.cents || 0) - (r.receipt?.cents || 0)}
-                        />
+                        {r.basis === "dispatch" ? "首次派单" : "交易时间"}{" "}
+                        {r.at?.slice(11)}　相差 {Math.abs(r.delay || 0)} 秒
                       </small>
                     )}
-                  {r.candidates?.some((c) => !c.time.startsWith(day)) && (
-                    <Tag color="orange">跨日线索</Tag>
-                  )}
-                  <small>{r.receipt?.staff || ""}</small>
+                    {r.status === "candidate" && (
+                      <small>
+                        {r.evidence === "reference" ? "流水号候选" : "同额候选"}{" "}
+                        · {r.candidateCount ?? r.candidates?.length} 笔
+                        {r.candidates?.some((c) => c.shared) && " · 多笔争用"}
+                      </small>
+                    )}
+                  </div>
+                  <div>
+                    {kindName(r.receipt) || "系统订单"}
+                    <b>{r.receipt?.serial || "—"}</b>
+                    {!!data.count &&
+                      (r.bill?.cents || 0) !== (r.receipt?.cents || 0) && (
+                        <small>
+                          差额{" "}
+                          <Difference
+                            value={
+                              (r.bill?.cents || 0) - (r.receipt?.cents || 0)
+                            }
+                          />
+                        </small>
+                      )}
+                    {r.candidates?.some((c) => !c.time.startsWith(day)) && (
+                      <Tag color="orange">跨日线索</Tag>
+                    )}
+                    <small>{r.receipt?.staff || ""}</small>
+                  </div>
+                  <div>
+                    账单金额<b>{amount(r.bill?.cents)}</b>
+                  </div>
+                  <div>
+                    系统金额<b>{amount(r.receipt?.cents)}</b>
+                  </div>
+                  <Button
+                    onClick={() => {
+                      setActive(r);
+                      setOrder(r.basis ? r.receipt?.id : undefined);
+                      setReason("");
+                      setVoucher("");
+                    }}
+                  >
+                    {data.count && r.status !== "matched" && manage
+                      ? "核查"
+                      : "详情"}
+                  </Button>
                 </div>
-                <div>
-                  账单金额<b>{amount(r.bill?.cents)}</b>
-                </div>
-                <div>
-                  系统金额<b>{amount(r.receipt?.cents)}</b>
-                </div>
-                <Button
-                  onClick={() => {
-                    setActive(r);
-                    setOrder(r.basis ? r.receipt?.id : undefined);
-                    setReason("");
-                    setVoucher("");
-                  }}
-                >
-                  {data.count && r.status !== "matched" && manage
-                    ? "核查"
-                    : "详情"}
-                </Button>
-              </div>
-            ))}
-            <Pagination
-              current={page}
-              pageSize={15}
-              total={filtered.length}
-              hideOnSinglePage
-              showSizeChanger={false}
-              onChange={setPage}
-            />
-          </section>
+              ))}
+              <Pagination
+                current={page}
+                pageSize={15}
+                total={filtered.length}
+                hideOnSinglePage
+                showSizeChanger={false}
+                onChange={setPage}
+              />
+            </section>
+          </details>
         </>
       )}
       <Modal
@@ -917,7 +908,7 @@ export default function Statement() {
                 message={
                   active.evidence === "reference"
                     ? "流水号跨日或有多个关联，请人工核实"
-                    : "前后 30 分钟同额候选，按时间差排序。时间接近不能证明是同一笔。"
+                    : "这里列出时间接近的同额记录。排查分析会继续查找当天其他时间的收款。"
                 }
                 description={
                   (active.candidateCount || 0) > 10
@@ -954,12 +945,10 @@ export default function Statement() {
               <Button
                 onClick={() => {
                   setActive(undefined);
-                  document
-                    .querySelector(".sqb-follow")
-                    ?.scrollIntoView({ behavior: "smooth" });
+                  follow({ key: active.receipt?.id || active.bill?.key || "" });
                 }}
               >
-                前往跨日待核查
+                跟进核查
               </Button>
             )}
             {active.decision ? (
@@ -967,14 +956,16 @@ export default function Statement() {
                 <p>
                   处理人 #{active.decision.operatorId}　{active.decision.reason}
                 </p>
-                {manage && active.status !== "recovered" && (
-                  <Popconfirm
-                    title="撤销并重新核对？"
-                    onConfirm={() => review(active.decision!.id)}
-                  >
-                    <Button>撤销处理</Button>
-                  </Popconfirm>
-                )}
+                {manage &&
+                  active.status !== "recovered" &&
+                  active.status !== "grouped" && (
+                    <Popconfirm
+                      title="撤销并重新核对？"
+                      onConfirm={() => review(active.decision!.id)}
+                    >
+                      <Button>撤销处理</Button>
+                    </Popconfirm>
+                  )}
               </>
             ) : (
               manage &&
