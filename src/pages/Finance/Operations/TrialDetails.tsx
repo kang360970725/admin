@@ -1,5 +1,6 @@
-import { Button, Empty, Input, Tag } from "antd";
+import { Button, Empty, Input, Popconfirm, Space, Tag } from "antd";
 import { useState } from "react";
+import { Difference, PreviousUnpaid, type Previous } from "./Difference";
 import { money } from "./shared";
 import "./trial.less";
 
@@ -51,6 +52,8 @@ type Pair = {
   ambiguous?: boolean;
 };
 export type TrialResult = {
+  confirmation?: string;
+  previous?: Previous;
   day: string;
   count: number;
   net: number;
@@ -88,14 +91,16 @@ const stages: Record<string, string> = {
   AFTERSALE_DONE: "售后完成",
   REFUNDED: "已退款",
 };
-const signed = (n: number) =>
-  (n < 0 ? "−" : n > 0 ? "+" : "") + "¥" + money(Math.abs(n));
 const plain = (n: number) => (n / 100).toFixed(2);
 export default function TrialDetails({
   result,
   canOpen,
   exit,
+  save,
+  busy,
 }: {
+  save: () => Promise<void>;
+  busy: boolean;
   result: TrialResult;
   canOpen: boolean;
   exit: () => void;
@@ -237,11 +242,37 @@ export default function TrialDetails({
           <h2>
             {result.day}　收钱吧试算 <Tag color="purple">未入账</Tag>
           </h2>
-          <Button onClick={exit}>退出试算</Button>
+          <Space wrap>
+            <Button disabled={busy} onClick={exit}>
+              退出试算
+            </Button>
+            {result.confirmation && (
+              <Popconfirm
+                title={
+                  "保存 " +
+                  result.day +
+                  " 的 " +
+                  result.count +
+                  " 笔收钱吧流水？"
+                }
+                description="重新核验后保存流水和日账，保留差额供人工核查。不会修改订单、钱包和结算。"
+                okText="确认保存"
+                cancelText="取消"
+                onConfirm={save}
+              >
+                <Button loading={busy} type="primary">
+                  保存账单并核对
+                </Button>
+              </Popconfirm>
+            )}
+          </Space>
         </header>
         <div className="trial-totals">
           <div>
-            账单减系统<b>{signed(trial.difference)}</b>
+            账单减系统
+            <b>
+              <Difference value={trial.difference} />
+            </b>
           </div>
           <div>
             收钱吧 · {result.count} 笔<b>¥{money(result.net)}</b>
@@ -259,6 +290,7 @@ export default function TrialDetails({
           流水号相同但金额不符 {confirmed.filter((p) => p.difference).length} 笔
         </div>
       </section>
+      <PreviousUnpaid previous={result.previous} canOpen={canOpen} />
       <section>
         <header>
           <h2>差额追查</h2>
@@ -285,7 +317,7 @@ export default function TrialDetails({
         <p>
           {tab === "context"
             ? "按当天开单时间列出，显示当前状态。免单显示赠送价值，待收显示应付金额，均不计入实收。"
-            : "先核流水号，再按同日同额、前后 30 分钟一对一试配。首款优先看首次派单，再看交易时间。试配仅在本次抵消，退出不保存。"}
+            : "先核流水号，再按同日同额、前后 30 分钟一对一试配。首款优先看首次派单，再看交易时间。试配不等于已核实，保存后可按日期继续核查。"}
         </p>
         {!shown.length && !linked.length && (
           <Empty
@@ -321,7 +353,9 @@ export default function TrialDetails({
                     秒
                   </span>
                 ) : (
-                  <b>{signed(d)}</b>
+                  <b>
+                    <Difference value={d} />
+                  </b>
                 )}
               </header>
               <div className="trial-columns">
@@ -344,9 +378,9 @@ export default function TrialDetails({
                   {extra
                     ? (extra > 0 ? "系统多 " : "流水多 ") +
                       Math.abs(extra) +
-                      " 笔　" +
-                      signed(g.difference)
+                      " 笔　"
                     : "无分组净差"}
+                  {!!extra && <Difference value={g.difference} />}
                 </b>
               </header>
               {(g.receipts.length > 0 || g.bills.length > 0) && (

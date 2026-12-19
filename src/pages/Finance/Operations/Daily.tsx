@@ -12,12 +12,13 @@ import {
   message,
 } from "antd";
 import { useState } from "react";
+import { Difference } from "./Difference";
 import type { Report } from "./index";
 import { money } from "./shared";
 export const labels = {
   missing: "未录入",
   different: "有差异",
-  matched: "已核平",
+  matched: "总额一致",
 };
 export type Check = {
   day: string;
@@ -29,7 +30,7 @@ export type Check = {
   version: number;
   note: string;
 };
-const show = (v: number | null) => (v === null ? "—" : money(v));
+
 export default function Daily({
   report,
   refresh,
@@ -61,7 +62,10 @@ export default function Daily({
         refund = Math.round(v.refund * 100) - selected.expected.refund;
       if (diff || refund)
         message.warning(
-          "已保存，收款差额 ¥" + money(diff) + "，退款差额 ¥" + money(refund)
+          <span>
+            已保存，收款差额 <Difference value={diff} />
+            ，退款差额 <Difference value={refund} />
+          </span>
         );
       else message.success("已保存，收款和退款均核平");
       setSelected(undefined);
@@ -84,7 +88,7 @@ export default function Daily({
             setFilter(String(v));
             setAll(false);
           }}
-          options={["全部", "有差异", "未录入", "已核平"]}
+          options={["全部", "有差异", "未录入", "总额一致"]}
         />
       </header>
       <p>
@@ -99,9 +103,11 @@ export default function Daily({
             {c.day.slice(5)}　
             <Tag
               color={
-                { missing: "default", matched: "green", different: "red" }[
-                  c.status
-                ]
+                {
+                  missing: "default",
+                  matched: "green",
+                  different: (c.difference || 0) > 0 ? "green" : "red",
+                }[c.status]
               }
             >
               {labels[c.status]}
@@ -116,8 +122,8 @@ export default function Daily({
           </span>
           <span>
             净差额
-            <b className={c.status === "different" ? "out" : ""}>
-              {show(c.difference)}
+            <b>
+              <Difference value={c.difference} />
             </b>
           </span>
           <Button
@@ -126,7 +132,14 @@ export default function Daily({
                 ? "primary"
                 : "default"
             }
-            onClick={() => setSelected(c)}
+            onClick={() => {
+              if (
+                access.canReconcileSqb &&
+                c.note?.startsWith("收钱吧明细汇总")
+              )
+                window.location.assign("/finance/sqb?day=" + c.day);
+              else setSelected(c);
+            }}
           >
             {c.status === "missing" && access.canManageExpenses
               ? "录入"
@@ -169,6 +182,11 @@ export default function Daily({
             }}
             onFinish={save}
           >
+            {access.canReconcileSqb && (
+              <a href={"/finance/sqb?day=" + selected.day}>
+                打开当日逐笔对账与前日回查
+              </a>
+            )}
             <p>按北京时间填写手续费扣除前的账单。只核对，不重复计入收入。</p>
             {(["gross", "refund"] as const).map((k) => (
               <Form.Item
@@ -196,11 +214,15 @@ export default function Daily({
                   {(["gross", "refund"] as const).map((k) => (
                     <span key={k}>
                       {k === "gross" ? "收款" : "退款"}差额　
-                      {get(k) == null
-                        ? "—"
-                        : money(
+                      {get(k) == null ? (
+                        "—"
+                      ) : (
+                        <Difference
+                          value={
                             Math.round(get(k) * 100) - selected.expected[k]
-                          )}
+                          }
+                        />
+                      )}
                       　
                     </span>
                   ))}
