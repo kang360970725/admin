@@ -25,6 +25,7 @@ import { useRef, useState } from "react";
 import "./operations.less";
 import { money, today, useFinance } from "./shared";
 import "./statement.less";
+import TrialDetails, { type TrialResult } from "./TrialDetails";
 type Line = {
   key: string;
   time: string;
@@ -33,6 +34,8 @@ type Line = {
   fee: number | null;
 };
 type Order = {
+  kind?: string;
+  orderId?: number;
   id: string;
   serial: string;
   time: string;
@@ -77,6 +80,15 @@ type Preview = Totals & {
   days: string[];
   sample: Line[];
 };
+const kinds: Record<string, string> = {
+  INITIAL: "订单首款",
+  SUPPLEMENT: "小时单补收",
+  REFUND: "订单退款",
+  RECHARGE: "会员充值",
+};
+const kindName = (r?: Order) => (r ? kinds[r.kind || ""] || "系统收款" : "");
+const orderText = (r?: Order) =>
+  r ? [kindName(r), r.serial].join(" · ") : "—";
 const labels: Record<string, string> = {
   amount: "金额不符",
   candidate: "待确认",
@@ -106,6 +118,9 @@ function download(rows: Row[], day: string) {
       "系统金额",
       "手续费",
       "处理备注",
+      "系统类型",
+      "差额（账单减系统）",
+      "候选记录",
     ],
     ...rows.map((r) => [
       labels[r.status],
@@ -118,6 +133,15 @@ function download(rows: Row[], day: string) {
         v == null ? "" : (v / 100).toFixed(2)
       ),
       r.decision?.reason,
+      kindName(r.receipt),
+      r.bill && r.receipt
+        ? ((r.bill.cents - r.receipt.cents) / 100).toFixed(2)
+        : "",
+      r.candidates
+        ?.map(
+          (c) => orderText(c) + " " + c.time + " ¥" + (c.cents / 100).toFixed(2)
+        )
+        .join(" / "),
     ]),
   ];
   const text = lines
@@ -126,7 +150,9 @@ function download(rows: Row[], day: string) {
         .map(
           (v = "", i) =>
             '"' +
-            ((i < 6 || i === 9) && /^\s*[=+@-]/.test(v) ? "'" : "") +
+            ((i < 6 || i === 9 || i === 12) && /^\s*[=+@-]/.test(v)
+              ? "'"
+              : "") +
             v.replace(/"/g, '""') +
             '"'
         )
@@ -142,7 +168,19 @@ function download(rows: Row[], day: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 export default function Statement() {
-  const manage = useAccess().canManageExpenses;
+  const { canManageExpenses: manage, canViewOrderDetail } = useAccess();
+  const orderLink = (r: Order) =>
+    canViewOrderDetail && r.orderId ? (
+      <a
+        href={`/orders/${r.orderId}`}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {orderText(r)} ↗
+      </a>
+    ) : (
+      orderText(r)
+    );
   const [day, setDay] = useState(today()),
     [q, setQ] = useState(""),
     [status, setStatus] = useState("issues"),
@@ -152,6 +190,7 @@ export default function Statement() {
     [active, setActive] = useState<Row>(),
     [order, setOrder] = useState<string>(),
     [reason, setReason] = useState("");
+  const [trialResult, setTrialResult] = useState<TrialResult>();
   const file = useRef<File>();
   const { data, refresh, placeholder } = useFinance<Totals & { rows: Row[] }>(
     "sqb/list",
@@ -164,11 +203,13 @@ export default function Statement() {
         (status === "all" ||
           (status === "issues" ? problem(r) : status === r.status)) &&
         [
+          kindName(r.receipt),
           r.receipt?.serial,
           r.receipt?.staff,
           ...(r.receipt?.refs || []),
           ...(r.bill?.refs || []),
           ...(r.candidates || []).flatMap((c) => [
+            kindName(c),
             c.serial,
             c.staff,
             ...c.refs,
@@ -179,6 +220,14 @@ export default function Statement() {
           .includes(q.trim().toLowerCase())
     );
   const system = all.reduce((a, r) => a + (r.receipt?.cents || 0), 0);
+  const breakdown = Object.entries(kinds).map(([kind, label]) => {
+    const entries = all.filter((r) => r.receipt?.kind === kind);
+    return {
+      label,
+      count: entries.length,
+      cents: entries.reduce((sum, r) => sum + r.receipt!.cents, 0),
+    };
+  });
   const pick = (v: string) => {
     setStatus(v);
     setPage(1);
@@ -218,8 +267,26 @@ export default function Statement() {
         count: number;
         added: number;
         net: number | null;
+        details?: TrialResult["details"];
         trial?: Preview["trial"];
       }>("sqb/sync", { day, mode });
+      if (
+        mode === "preview" &&
+        r.day === day &&
+        r.added === 0 &&
+        r.trial &&
+        r.details &&
+        r.net != null
+      ) {
+        setTrialResult({
+          day: r.day,
+          count: r.count,
+          net: r.net,
+          trial: r.trial,
+          details: r.details,
+        });
+        return;
+      }
       refresh();
       Modal.info({
         title: r.day + (r.added ? " 已同步" : " 核对结果"),
@@ -280,6 +347,19 @@ export default function Statement() {
     .map((r) => r.receipt!);
   const linked = active?.receipt || candidates.find((r) => r.id === order);
   const input = useRef<HTMLInputElement>(null);
+  if (manage && trialResult)
+    return (
+      <main className="funds sqb-book">
+        <TrialDetails
+          result={trialResult}
+          canOpen={canViewOrderDetail}
+          exit={() => {
+            setTrialResult(undefined);
+            refresh();
+          }}
+        />
+      </main>
+    );
   return (
     <main className="funds sqb-book">
       <header>
@@ -323,6 +403,7 @@ export default function Statement() {
           )}
           {manage && (
             <Button
+              disabled={busy}
               type="primary"
               icon={<UploadOutlined />}
               loading={busy && !active}
@@ -416,6 +497,27 @@ export default function Statement() {
               </small>
             </div>
           </section>
+          {breakdown.some((item) => item.count) && (
+            <section className="sqb-kinds" aria-label="系统收支分类">
+              {breakdown.map((item) => (
+                <div key={item.label}>
+                  <small>
+                    {item.label} · {item.count} 笔
+                  </small>
+                  <strong>{money(item.cents)}</strong>
+                </div>
+              ))}
+            </section>
+          )}
+          {data.count > 0 &&
+            data.gross - data.refund === system &&
+            issues.length > 0 && (
+              <Alert
+                showIcon
+                type="warning"
+                message={`净收一致，仍有 ${issues.length} 条记录待逐笔核查`}
+              />
+            )}
           <section>
             <header>
               <h2>交易核查</h2>
@@ -451,7 +553,7 @@ export default function Statement() {
               <Input.Search
                 value={q}
                 allowClear
-                placeholder="搜索流水、订单号或经手人"
+                placeholder="搜索流水、订单号、类型或经手人"
                 onChange={(e) => {
                   setQ(e.target.value);
                   setPage(1);
@@ -487,14 +589,23 @@ export default function Statement() {
                   <small>{ref(r)}</small>
                   {r.status === "candidate" && (
                     <small>
-                      {r.evidence === "reference" ? "流水号冲突" : "同额候选"} ·{" "}
+                      {r.evidence === "reference" ? "流水号候选" : "同额候选"} ·{" "}
                       {r.candidateCount ?? r.candidates?.length} 笔
                       {r.candidates?.some((c) => c.shared) && " · 多笔争用"}
                     </small>
                   )}
                 </div>
                 <div>
-                  系统订单<b>{r.receipt?.serial || "—"}</b>
+                  {kindName(r.receipt) || "系统订单"}
+                  <b>{r.receipt?.serial || "—"}</b>
+                  {r.receipt && r.bill && r.receipt.cents !== r.bill.cents && (
+                    <Tag color="red">
+                      差额 {money(r.bill.cents - r.receipt.cents)}
+                    </Tag>
+                  )}
+                  {r.candidates?.some((c) => !c.time.startsWith(day)) && (
+                    <Tag color="orange">跨日线索</Tag>
+                  )}
                   <small>{r.receipt?.staff || ""}</small>
                 </div>
                 <div>
@@ -614,14 +725,10 @@ export default function Statement() {
             </p>
             <SwapOutlined />
             <h3>系统订单　{amount(linked?.cents)}</h3>
+            {linked && orderLink(linked)}
             <p>
               {linked
-                ? [
-                    linked.serial,
-                    linked.time,
-                    linked.staff,
-                    ...linked.refs,
-                  ].join(" · ")
+                ? [linked.time, linked.staff, ...linked.refs].join(" · ")
                 : "尚未关联"}
             </p>
             {!!active.candidates?.length && (
@@ -629,7 +736,7 @@ export default function Statement() {
                 type="info"
                 message={
                   active.evidence === "reference"
-                    ? "流水号存在多个关联，请人工核实"
+                    ? "流水号跨日或有多个关联，请人工核实"
                     : "前后 30 分钟同额候选，按时间差排序。时间接近不能证明是同一笔。"
                 }
                 description={
@@ -641,8 +748,8 @@ export default function Statement() {
             )}
             {active.candidates?.map((c) => (
               <p key={c.id}>
-                {c.time.startsWith(day) ? "候选" : "跨日候选"} · {c.serial} ·{" "}
-                {c.time} · ¥{money(c.cents)} · {c.staff || "经手人未知"}{" "}
+                {c.time.startsWith(day) ? "候选" : "跨日候选"} · {orderLink(c)}{" "}
+                · {c.time} · ¥{money(c.cents)} · {c.staff || "经手人未知"}{" "}
                 {c.delay != null && (
                   <Tag>
                     {c.delay === 0
@@ -693,7 +800,7 @@ export default function Statement() {
                       options={candidates.map((c) => ({
                         value: c.id,
                         label:
-                          c.serial +
+                          orderText(c) +
                           " · " +
                           c.time.slice(11) +
                           " · ¥" +

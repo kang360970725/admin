@@ -63,3 +63,23 @@
     margin: 8px 0 16px;
   }
 }
+.sqb-book .sqb-kinds {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+  @media (max-width: 860px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.sqb-book .sqb-item,
+.sqb-book .sqb-kinds {
+  overflow-wrap: anywhere;
+}
+.sqb-book .sqb-stats {
+  border-top-color: var(--bc-accent);
+}
+.sqb-book small,
+.sqb-detail p {
+  color: var(--bc-muted);
+}
