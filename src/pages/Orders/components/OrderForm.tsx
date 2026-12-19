@@ -938,7 +938,10 @@ export default function OrderUpsertModal(props: {
     };
 
     // ---------- 提交 ----------
+    const submittingRef = useRef(false);
     const handleOk = async () => {
+        if (submittingRef.current) return;
+        submittingRef.current = true;
         try {
             setSubmitting(true);
             const v: any = await form?.validateFields?.();
@@ -1110,6 +1113,7 @@ export default function OrderUpsertModal(props: {
                 message.error(getErrorMessage(e, '提交失败'));
             }
         } finally {
+            submittingRef.current = false;
             setSubmitting(false);
         }
     };
@@ -1414,33 +1418,18 @@ export default function OrderUpsertModal(props: {
             message.error('店内认证服务者不可购买本赛事门票或参赛，请更换会员');
             return;
         }
-        const isOnline = watchedPaymentChannel === 'SHOUQIANBA';
-        const isBalance = watchedPaymentChannel === 'BALANCE';
-        const actionTitle = isOnline
-            ? (paymentResult?.orderId ? '核对修改并重新生成付款码' : '核对订单并生成付款码')
-            : (isBalance ? '核对并确认会员储值支付' : '核对并创建线下订单');
-        Modal.confirm({
-            title: actionTitle,
-            content: (
-                <Space direction="vertical" size={4} style={{ width: '100%' }}>
-                    <Typography.Text>项目：{watchedProjectName || '-'}</Typography.Text>
-                    <Typography.Text>客户：{watchedCustomerGameId || watchedCustomerOriginalIdentifier || '未填写'}</Typography.Text>
-                    <Typography.Text strong>本次收款：¥{watchedPaidAmount.toFixed(2)}</Typography.Text>
-                    <Typography.Text type="secondary">
-                        {isOnline
-                            ? (paymentResult?.orderId ? '确认后将更新原订单并撤销旧付款码，不会重复创建订单。' : '确认后先保存订单草稿，再向收钱吧创建预支付请求；成功后进入待支付。')
-                            : (isBalance
-                                ? '确认后将预占会员储值余额；预占成功后订单进入待派单。'
-                                : (watchedIsPaid ? (currentTournamentTicket ? '确认后将按线下已收款售出门票，服务者由赛事转盘分配。' : '确认后将按线下已收款创建订单，并进入待派单。') : '该订单将以“未收款”进入派单流程，派单客服承担催收及超时扣款责任。'))}
-                    </Typography.Text>
-                </Space>
-            ),
-            okText: isOnline
-                ? (paymentResult?.orderId ? '更新并重新生成' : '确认并生成')
-                : (isBalance ? '确认预占并创建' : '确认创建'),
-            cancelText: '返回核对',
-            onOk: async () => handleOk(),
-        });
+        // 仅重新生成已有付款码会撤销旧码，需要再次确认。
+        if (watchedPaymentChannel === 'SHOUQIANBA' && paymentResult?.orderId) {
+            Modal.confirm({
+                title: '重新生成付款码？',
+                content: '将更新原订单并撤销旧付款码。请确认客户尚未付款。',
+                okText: '更新并重新生成',
+                cancelText: '取消',
+                onOk: handleOk,
+            });
+            return;
+        }
+        return handleOk();
     };
     const selectedMember = watchedCustomerUserId > 0 ? memberMetaMap?.[watchedCustomerUserId] : null;
     const selectedCoupon = watchedUserCouponId > 0 ? couponMetaMap?.[watchedUserCouponId] : null;
@@ -1569,11 +1558,11 @@ export default function OrderUpsertModal(props: {
             cancelText="取消"
             footer={watchedPaymentChannel === 'SHOUQIANBA' ? null : (
                 <div className="bc-order-action-footer">
-                    <div><span>确认收款金额</span><strong>¥{watchedPaidAmount.toFixed(2)}</strong></div>
+                    <div><span>{isBalancePayment ? '预占储值' : watchedIsPaid ? '实收金额' : '待收金额'}</span><strong>¥{watchedPaidAmount.toFixed(2)}</strong></div>
                     <Space>
                         <Button onClick={onCancel}>取消</Button>
                         <Button type="primary" loading={submitting} disabled={balanceInsufficient || saleBlocked} onClick={confirmAndSubmitOrder}>
-                            {currentTournamentTicket ? '确认收款并售票' : dispatchOnCreate ? (watchedIsPaid || watchedPaymentChannel === 'BALANCE' ? '收款并派单' : '创建并派单') : '保存订单'}
+                            {currentTournamentTicket ? '确认收款并售票' : isBalancePayment ? (dispatchOnCreate ? '预占并派单' : '预占并创建') : dispatchOnCreate ? (watchedIsPaid ? '收款并派单' : '未收款派单') : '保存订单'}
                         </Button>
                     </Space>
                 </div>

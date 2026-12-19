@@ -1329,9 +1329,7 @@ const OrderDetailPage: React.FC = () => {
     const openConfirmComplete = () => {
         setConfirmCompleteRemark('');
         const reservedHourlyOrder = order?.balanceSettlementMode === 'RESERVE_CAPTURE' && isHourly;
-        const supplementedHourlyOrder = isHourly && !order?.customerUserId && !order?.isGifted
-            && getOrderSettlementBasisAmount(order, 'PAID_AMOUNT') > getOrderSettlementBasisAmount(order, 'SETTLEMENT_BASE_AMOUNT');
-        setConfirmCompleteSettlementBaseMode(reservedHourlyOrder || supplementedHourlyOrder ? 'PAID_AMOUNT' : 'SETTLEMENT_BASE_AMOUNT');
+        setConfirmCompleteSettlementBaseMode(reservedHourlyOrder || netHourly ? 'PAID_AMOUNT' : 'SETTLEMENT_BASE_AMOUNT');
         const dispatchHours = (Array.isArray(order?.dispatches) ? order.dispatches : [])
             .reduce((sum: number, item: any) => sum + Number(item?.billableHours || 0), 0);
         const storedFinalHours = Number(order?.orderQuantity || 0);
@@ -1560,7 +1558,7 @@ const OrderDetailPage: React.FC = () => {
                 refundAmount: amount,
                 manualOfflineRefundCompleted,
             });
-            message.success(isPartialRefund ? '部分退款成功，已按剩余金额重算结算' : '全额退款成功');
+            message.success(isPartialRefund ? '已登记部分退款，原单保留，按剩余实收结算' : '已登记全额退款');
             setRefundOpen(false);
             await loadDetail();
         } catch (e: any) {
@@ -2023,7 +2021,10 @@ const OrderDetailPage: React.FC = () => {
         return snap.billingMode || order?.project?.billingMode;
     }, [order]);
 
-    const isHourly = billingMode === 'HOURLY'; //小时单
+    const isHourly = billingMode === 'HOURLY';
+    const regularHourly = isHourly && !order?.customerUserId && !order?.isGifted && order?.balanceSettlementMode !== 'RESERVE_CAPTURE';
+    const netHourly = regularHourly && (order?.hourlyNetBasis || toNum(order?.paidAmount) > toNum(order?.settlementBaseAmount)
+        || order?.refunds?.some((r: any) => ['SUCCESS', 'MANUAL_REQUIRED'].includes(r.status) && Number(r.amount) > 0));
     const isGuaranteed = billingMode === 'GUARANTEED'; //保底单
     const isModePlay = billingMode === 'MODE_PLAY';  //玩法单
 
@@ -2434,13 +2435,16 @@ const OrderDetailPage: React.FC = () => {
         [refundStaffOptions],
     );
     const refundMaxAmount = useMemo(() => {
-        const paid = toNum(order?.latestPayment?.amount ?? order?.paidAmount ?? order?.finalPayableAmount ?? 0);
-        const refunded = (Array.isArray(order?.refunds) ? order.refunds : []).reduce(
+        const manual = ['MANUAL_CONFIRMED', 'MANUAL_SHOUQIANBA', 'MANUAL'].includes(order?.latestPayment?.channel);
+        const paid = regularHourly && manual && Number(order?.paidAmount) > 0
+            ? Number(order.paidAmount) : toNum(order?.latestPayment?.amount ?? order?.paidAmount ?? order?.finalPayableAmount ?? 0);
+        const refunded = (Array.isArray(order?.refunds) ? order.refunds : [])
+            .filter((r: any) => ['SUCCESS', 'MANUAL_REQUIRED'].includes(r.status)).reduce(
             (sum: number, item: any) => sum + toNum(item?.amount),
             0,
         );
         return Math.max(0, Number((paid - refunded).toFixed(2)));
-    }, [order]);
+    }, [order, regularHourly]);
     const pendingManualRefund = useMemo(
         () => (Array.isArray(order?.refunds) ? order.refunds : []).find((item: any) => String(item?.status || '') === 'MANUAL_REQUIRED') || null,
         [order],
@@ -2455,7 +2459,7 @@ const OrderDetailPage: React.FC = () => {
         setRefundRemark('');
         setRefundStaffLiable(null);
         setRefundLiableUserIds(refundRequiredLiableUserIds);
-        setRefundAmount(refundMaxAmount);
+        setRefundAmount(regularHourly ? null : refundMaxAmount);
         setRefundHasCompensation(false);
         setRefundCompensationAmount(null);
         setManualOfflineRefundCompleted(false);
@@ -2705,11 +2709,11 @@ const OrderDetailPage: React.FC = () => {
                         <Button
                             icon={<DollarOutlined/>}
                             block
-                            disabled={!isHourly}
+                            disabled={!isHourly || order?.balanceSettlementMode === 'RESERVE_CAPTURE'}
                             style={{height: 44, borderRadius: 14}}
                             onClick={openActionPaid}
                         >
-                            修改实付
+                            小时单补收
                         </Button>
                     </Col>
                     ) : null}
@@ -3255,7 +3259,7 @@ const OrderDetailPage: React.FC = () => {
                                 确认收款
                             </Button>
                         ) : null}
-                        {canShowRefund && <Button danger onClick={openRefundModal}>退款</Button>}
+                        {canShowRefund && <Button danger onClick={openRefundModal}>{regularHourly ? '退款 / 退差额' : '退款'}</Button>}
                         {canRefund && pendingManualRefund ? (
                             <Button danger type="primary" onClick={openManualRefundConfirmation}>确认已线下退款</Button>
                         ) : null}
@@ -3659,7 +3663,7 @@ const OrderDetailPage: React.FC = () => {
                                                 <>
                                                     <Button danger block onClick={openRefundModal}
                                                             style={{borderRadius: 14, height: 44}}>
-                                                        退款
+                                                        {regularHourly ? '退款 / 退差额' : '退款'}
                                                     </Button>
                                                 </>
                                             ) : null}
@@ -4072,7 +4076,8 @@ const OrderDetailPage: React.FC = () => {
                 <Form form={paidForm} layout="vertical">
                     <Form.Item
                         name="paidAmount"
-                        label="实付金额（仅允许增加）"
+                        label="补收后累计实收（元）"
+                        extra={`当前实收 ¥${toNum(order?.paidAmount).toFixed(2)}，请填写原实收加本次补收的总额。`}
                         rules={[
                             {required: true, message: '请输入实付金额'},
                             () => ({
@@ -4142,10 +4147,16 @@ const OrderDetailPage: React.FC = () => {
                 onCancel={() => setRefundOpen(false)}
                 onOk={submitRefund}
                 confirmLoading={refundLoading}
-                title="订单退款"
+                title={regularHourly ? '小时单退款' : '订单退款'}
+                okButtonProps={{ disabled: !refundAmount || refundAmount > refundMaxAmount }}
+                okText={Number(refundAmount) > 0 && Number(refundAmount) < refundMaxAmount ? '确认部分退款' : '确认退款'}
             >
                 <Space direction="vertical" size={12} style={{width: '100%'}}>
-                    <Typography.Text strong>退款金额</Typography.Text>
+                    {regularHourly && <Alert type="info" message="时长不足可直接退差额，保留原单和派单记录。请按实际应退金额填写。" />}
+                    <Space wrap>
+                        <Typography.Text strong>退款金额</Typography.Text>
+                        {regularHourly && <Button size="small" onClick={() => setRefundAmount(refundMaxAmount)}>填入全额</Button>}
+                    </Space>
                     <InputNumber
                         style={{width: '100%'}}
                         min={0.01}
@@ -5173,7 +5184,7 @@ const OrderDetailPage: React.FC = () => {
                     }}>
                         <div style={{fontWeight: 600, marginBottom: 8}}>结算金额</div>
                         <Typography.Text type="secondary" style={{display: 'block', marginBottom: 10, fontSize: 12}}>
-                            结单时决定本单收益基数，不影响“收钱吧”人工收款对账。
+                            {netHourly ? '已计入补收，扣除已退和待人工确认的退款。' : '结单时决定本单收益基数，不影响“收钱吧”人工收款对账。'}
                         </Typography.Text>
                         {(() => {
                             if (order?.balanceSettlementMode === 'RESERVE_CAPTURE' && isHourly) {
@@ -5204,6 +5215,7 @@ const OrderDetailPage: React.FC = () => {
                                     </div>
                                 );
                             }
+                            if (netHourly) return <Typography.Text strong>按剩余实收结算 ¥{getRecalcReceivedAmount().toFixed(2)}</Typography.Text>;
                             const paidAmount = toNum(order?.isGifted !== true ? order?.paidAmount : order?.receivableAmount);
                             const settlementBaseAmount = (() => {
                                 const explicit = toNum(order?.settlementBaseAmount);
