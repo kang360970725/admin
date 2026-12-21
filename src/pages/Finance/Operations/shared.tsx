@@ -12,6 +12,7 @@ export function useFinance<T>(
   path:
     | "operations"
     | "expenses/list"
+    | "stored-value/list"
     | "sqb/list"
     | "sqb/backlog"
     | "sqb/duplicate-options"

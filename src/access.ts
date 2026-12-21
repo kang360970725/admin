@@ -173,6 +173,8 @@ export default function access(initialState: { currentUser?: any } | undefined) 
     canViewPerformanceDashboard: has('performance:dashboard:view'),
     // ✅ 财务核账
     canViewExpenses: isSuperAdmin || has('finance:expense:apply') || has('finance:expense:manage'),
+    canReconcileStored: isSuperAdmin || ((has('finance:dashboard:view') || has('finance:expense:manage')) &&
+      (has('wallet:transactions:page') || has('wallet:withdrawals:page') || has('finance:records:list'))),
     canReconcileSqb: isSuperAdmin || has('finance:dashboard:view') || has('finance:expense:manage'),
     canManageExpenses: isSuperAdmin || has('finance:expense:manage'),
     canViewFinanceDashboard: isSuperAdmin || has('finance:dashboard:view'), //财务看板

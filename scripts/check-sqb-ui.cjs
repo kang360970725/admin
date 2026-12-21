@@ -63,6 +63,7 @@ const refundedDay = shanghai.subtract(6, 'day').format('YYYY-MM-DD');
 const excessDay = shanghai.subtract(7,'day').format('YYYY-MM-DD');
 let balanceState = 'open';
 const exchangeId = 'c'.repeat(64);
+const auditDay=shanghai.subtract(10,'day').format('YYYY-MM-DD');
 let manage = true;
 let missingHistory = false;
 const historyDay = '2026-10-22';
@@ -81,6 +82,21 @@ async function financePost(path, body) {
       skipped:0,gross:38800,refund:0,fee:0,settlement:388};
   }
   const day = body.day;
+  if(path==='stored-value/list'){
+    const items=[10,7,3150].map((seconds,i)=>({id:i+1,serial:'BAL-'+i,opened:day+' 19:45:46',assigned:day+' 19:45:46',
+      seconds,issues:[],entries:[],debit:12800,net:12800,service:10360,expected:12800,paid:12800,refunds:0,
+      reserved:12800,released:0,pending:0,credit:0,gap:0}));
+    return {day,items,groups:[{orders:items,risk:25600,serviceRisk:20720}],notes:[]};
+  }
+  if(day===auditDay){
+    if(path==='sqb/analysis')return {day,negative:0,positive:100000,plan:[],cards:[],checklist:[{
+      cases:[{label:'流水 123456',key:'TEST',caseId:'cash-case'}],orders:[],title:'收款待认领',priority:0,difference:100000,
+      flows:[{ref:'123456',time:day+' 18:48:40',cents:100000,role:'本组'}],reason:['付款人待查'],next:'查付款凭证',
+      events:[{time:day+' 18:48:40',label:'收钱吧到账'}]}]};
+    if(path==='sqb/backlog')return {items:[{caseId:'cash-case',steps:[],day,row:{bill:{key:'TEST',refs:['123456'],cents:100000,time:day+' 18:48:40'},status:'billOnly'}},
+      {caseId:'old-case',day:historyDay,steps:[],row:{receipt:{id:'old',serial:'OLD999',cents:100000,time:historyDay+' 14:00:00',refs:[]},status:'systemOnly'}}],archive:[]};
+    if(path==='sqb/balance-options')return {};
+  }
   const time = day + ' 10:15:00';
   const orders = [3000, 2000, 1500].map((cents, i) => ({
     status: 'systemOnly',
@@ -625,6 +641,20 @@ async function main() {
     assert(document.body.textContent.includes('已保存账单'));
     assert(!button('抓取试算') && !button('同步收钱吧'));
   }
+  Simulate.change(document.querySelector('#select-day'),{target:{value:auditDay}});
+  await single(auditDay);
+  await wait(()=>document.querySelector('details.audit-item'),'task list');
+  document.querySelector('details.audit-item summary').click();
+  assert(document.body.textContent.includes('付款人待查'));
+  await click('跟进·流水123456');
+  const cash=await dialog('差额跟进');
+  assert(cash.textContent.includes('跨日同额线索'));
+  assert(cash.textContent.includes('OLD999'));
+  assert(cash.textContent.includes('认领用途'));
+  cash.querySelector('.ant-drawer-close').click();
+  await single(auditDay);
+  Simulate.change(document.querySelector('#select-day'),{target:{value:yesterday}});
+  await single(yesterday);
   await checkDuplicate();
   duplicateCase=false;
   await checkMerge();
@@ -658,6 +688,17 @@ async function main() {
   assert(!button('合并付款'));
   await click('排查分析');
   assert(!button('跟进核查', await dialog('排查分析')));
+  const beforeLedger=calls.length;
+  const StoredValue=require('../src/pages/Finance/Operations/StoredValue.tsx').default;
+  global.location=window.location;
+  root.render(React.createElement(StoredValue));
+  await wait(()=>document.body.textContent.includes('疑似重复派单'),'stored alert');
+  assert(document.body.textContent.includes('256.00'));
+  assert(document.body.textContent.includes('207.20'));
+  await click('核查');
+  const audit=await dialog('储值扣退核查');
+  assert(!button('仅保存跟进记录',audit));
+  assert(calls.slice(beforeLedger).every(x=>x.path==='stored-value/list'));
   assert.deepEqual(duplicateKeys, []);
   console.log(
     'SQB summary, follow-up, details, modal dismissal, merge, exchange, both duplicate correction choices, customer balance and reusing a trial passed.',

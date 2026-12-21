@@ -103,6 +103,7 @@ export const sections = [
     paths: [
       "/wallet/pending-bills",
       "/finance/sqb",
+      "/finance/stored-value",
       "/finance/equipment-rental-fees",
       "/wallet/deposit-reconciliation",
       "/wallet/replay-preview",
@@ -187,6 +188,7 @@ export function adminMenu(items: Item[]): Item[] {
         n.path === "/finance" ||
         (n.path?.startsWith("/finance/") &&
           n.path !== "/finance/sqb" &&
+          n.path !== "/finance/stored-value" &&
           n.path !== "/finance/equipment-rental-fees")
       )
         return;
@@ -255,8 +257,8 @@ const feeNames: Record<string, string> = {
   "performance:dashboard:view": "业绩看板与陪玩竞技榜",
   "orders:list:page": "订单列表、评价与续单榜单（含客诉与反馈）",
   "staff:workbench:page": "服务者工作台与请假报备",
-  "finance:dashboard:view": "收钱吧对账 · 查看（含财务看板）",
-  "finance:expense:manage": "收钱吧对账 · 管理（含财务记账）",
+  "finance:dashboard:view": "收钱吧对账 · 查看（含财务看板，储值对账另需钱包流水权限）",
+  "finance:expense:manage": "收钱吧对账 · 管理（含财务记账，储值跟进另需钱包流水权限）",
   "finance:offline-fees:page": "待结账单 · 线下费用",
   "finance:equipment-rental-fees:page": "设备租赁管理（含待结账单）",
   "finance:records:list": "财务明细（含设备租赁管理及两类待结账单）",

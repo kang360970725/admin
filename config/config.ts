@@ -241,6 +241,12 @@ export default defineConfig({
       access: 'canReconcileSqb',
     },
     {
+      path: '/finance/stored-value',
+      name: '储值余额对账',
+      component: '@/pages/Finance/Operations/StoredValue',
+      access: 'canReconcileStored',
+    },
+    {
       path: '/finance/equipment-rental-fees',
       name: '设备租赁管理',
       component: '@/pages/Finance/EquipmentRentalFees',

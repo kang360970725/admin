@@ -30,6 +30,7 @@ type Step = {
   reference?: string;
 };
 type Item = {
+  links?: { caseId: string; basis: string }[];
   cardId?: string;
   peerId?: string;
   caseId: string;
@@ -71,6 +72,20 @@ const reason = (r: Row) =>
     : r.bill?.cents && r.bill.cents < 0
     ? "账单退款待核实"
     : "流水未关联订单";
+const unclaimed = (i: Item) =>
+  !i.closed &&
+  !i.stale &&
+  !i.row.decision &&
+  !i.row.receipt &&
+  (i.row.bill?.cents || 0) > 0;
+const claims = [
+  "会员充值",
+  "预存款",
+  "历史欠款",
+  "订单收款",
+  "其他收入",
+  "疑似误付",
+];
 const actionNames: Record<string, string> = {
   investigate: "跟进核查",
   reported: "登记补收",
@@ -108,6 +123,7 @@ export default function FollowUp({
     [filter, choose] = useState("全部"),
     [page, paginate] = useState(1),
     [active, open] = useState<Item>(),
+    [claim, setClaim] = useState<string>(),
     [note, write] = useState(""),
     [paidDay, date] = useState(today()),
     [reference, ref] = useState(""),
@@ -116,10 +132,11 @@ export default function FollowUp({
     [action, change] = useState("investigate");
   const show = (i: Item) => {
     edit(false);
+    setClaim(undefined);
     open(i);
     write("");
     date(latest(i)?.paidDay || today());
-    ref(latest(i)?.reference || "");
+    ref(latest(i)?.paidDay ? latest(i)?.reference || "" : "");
     change(
       i.evidence
         ? "verified"
@@ -146,6 +163,7 @@ export default function FollowUp({
       </section>
     );
   const items = data.items;
+  const unknown = items.filter(unclaimed);
   const held = data.archive.filter((i) => latest(i)?.action === "balance_note");
   const list = (
     filter === "客服余额备注"
@@ -159,6 +177,7 @@ export default function FollowUp({
       (filter === "全部" ||
         filter === "客服余额备注" ||
         filter === state(i) ||
+        (filter === "收款待认领" && unclaimed(i)) ||
         (filter === "系统金额较高" && amount(r) < 0) ||
         (filter === "流水多出" && amount(r) > 0)) &&
       [
@@ -200,6 +219,7 @@ export default function FollowUp({
         caseId: active.caseId,
         version: latest(active)?.version || 0,
         action,
+        claim: action === "investigate" ? claim : undefined,
         paidDay,
         reference: reference.trim(),
         note: note.trim(),
@@ -229,6 +249,27 @@ export default function FollowUp({
     !r.decision &&
     amount(r) < 0 &&
     ["systemOnly", "amount"].includes(r.status);
+  // Search the full unresolved history, including payments outside the analysis window.
+  const sameAmount =
+    active && !active.closed && !active.stale
+      ? items
+          .filter(
+            (i) =>
+              i.day !== active.day &&
+              !i.stale &&
+              ((canReport &&
+                unclaimed(i) &&
+                amount(i.row) === -amount(active.row)) ||
+                (unclaimed(active) &&
+                  i.row.receipt &&
+                  amount(i.row) === -amount(active.row)))
+          )
+          .sort(
+            (a, b) =>
+              Math.abs(dayjs(a.day).diff(dayjs(active.day))) -
+              Math.abs(dayjs(b.day).diff(dayjs(active.day)))
+          )
+      : [];
   const disabled =
     busy ||
     !note.trim() ||
@@ -240,6 +281,12 @@ export default function FollowUp({
         历史和当天待办 · {items.length} 条未核实　
         {items.filter((i) => latest(i)?.action === "reported").length}{" "}
         笔补收待复核
+        {!!unknown.length && (
+          <>
+            　收款待认领 {unknown.length} 笔 · ¥
+            {money(unknown.reduce((s, i) => s + amount(i.row), 0))}
+          </>
+        )}
         {!!held.length && (
           <>
             　客服留存 {held.length} 笔 · ¥
@@ -250,6 +297,18 @@ export default function FollowUp({
       <section>
         <header>
           <h2>所有日期的待办</h2>
+          {!!unknown.length && (
+            <Button
+              size="small"
+              onClick={() => {
+                choose("收款待认领");
+                search("");
+                paginate(1);
+              }}
+            >
+              查看待认领款
+            </Button>
+          )}
           {!!held.length && (
             <Button
               size="small"
@@ -277,6 +336,7 @@ export default function FollowUp({
               "全部",
               "系统金额较高",
               "流水多出",
+              "收款待认领",
               "待核查",
               "跟进中",
               "待复核",
@@ -329,6 +389,8 @@ export default function FollowUp({
               <small>
                 {(i.row.receipt || i.row.bill)?.time.slice(11)}　
                 {i.row.receipt?.staff}
+                {latest(i)?.reference?.startsWith("认领待核") &&
+                  latest(i)?.reference}
               </small>
               {i.row.candidates?.slice(0, 3).map((c) => (
                 <small key={c.id}>
@@ -451,6 +513,78 @@ export default function FollowUp({
                   查看当日明细与匹配候选
                 </Button>
               )}
+              {!!active.links?.length && !editing && (
+                <details open>
+                  <summary>同客户跨日待办 · {active.links.length} 条</summary>
+                  <small>
+                    请查存单、续单或换单记录，不能仅凭客户一致抵消。
+                  </small>
+                  {active.links.map((link) => {
+                    const i = items.find((x) => x.caseId === link.caseId);
+                    return i ? (
+                      <p key={link.caseId}>
+                        {i.day} · {link.basis}　{order(i.row.receipt)}　
+                        <Difference value={amount(i.row)} />　
+                        <Button
+                          size="small"
+                          disabled={busy}
+                          onClick={() => show(i)}
+                        >
+                          查看待办
+                        </Button>
+                      </p>
+                    ) : null;
+                  })}
+                </details>
+              )}
+              {!!sameAmount.length && !editing && (
+                <details>
+                  <summary>跨日同额线索 · {sameAmount.length} 条</summary>
+                  <p>
+                    包括提前付款和后续补款，仅凭金额不能认定归属。请核实付款人和凭证。
+                  </p>
+                  {sameAmount.map((i) => (
+                    <div key={i.caseId} className="audit-next">
+                      <p>
+                        {i.day} · {order(i.row.receipt) || i.row.bill?.refs[0]}
+                        　{reason(i.row)}
+                      </p>
+                      <Space wrap>
+                        <Button
+                          size="small"
+                          disabled={busy}
+                          onClick={() => show(i)}
+                        >
+                          查看该待办
+                        </Button>
+                        {manage &&
+                          canReport &&
+                          i.day > active.day &&
+                          i.row.status === "billOnly" &&
+                          !i.row.candidates?.length &&
+                          i.row.bill?.refs[0] &&
+                          !items.some(
+                            (other) =>
+                              latest(other)?.paidDay === i.day &&
+                              latest(other)?.reference === i.row.bill?.refs[0]
+                          ) && (
+                            <Button
+                              size="small"
+                              disabled={busy}
+                              onClick={() => {
+                                date(i.day);
+                                ref(i.row.bill!.refs[0]);
+                                change("reported");
+                              }}
+                            >
+                              填入补收凭证
+                            </Button>
+                          )}
+                      </Space>
+                    </div>
+                  ))}
+                </details>
+              )}
               <h3>跟进记录</h3>
               {!active.steps.length && <p>尚未跟进</p>}
               {active.steps.map((s) => (
@@ -541,6 +675,25 @@ export default function FollowUp({
                         )
                         .map(([value, label]) => ({ value, label }))}
                     />
+                    {action === "investigate" && unclaimed(active) && (
+                      <>
+                        <Select
+                          aria-label="认领用途"
+                          allowClear
+                          placeholder="认领用途（可选）"
+                          value={claim}
+                          onChange={setClaim}
+                          style={{ width: "100%" }}
+                          options={claims.map((value) => ({
+                            value,
+                            label: value,
+                          }))}
+                        />
+                        <small>
+                          记录付款方、关联订单号或充值凭证。认领只登记用途，仍待核实，不会充值或抵消。
+                        </small>
+                      </>
+                    )}
                     {action === "reported" && (
                       <>
                         <DatePicker

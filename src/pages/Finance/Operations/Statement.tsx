@@ -38,6 +38,7 @@ type Line = {
   fee: number | null;
 };
 type Order = {
+  channelLabel?: string;
   kind?: string;
   orderId?: number;
   id: string;
@@ -132,7 +133,7 @@ const kinds: Record<string, string> = {
 };
 const kindName = (r?: Order) => (r ? kinds[r.kind || ""] || "系统收款" : "");
 const orderText = (r?: Order) =>
-  r ? [kindName(r), r.serial].join(" · ") : "—";
+  r ? [kindName(r), r.channelLabel, r.serial].filter(Boolean).join(" · ") : "—";
 const labels: Record<string, string> = {
   grouped: "组合已核验",
   recovered: "补收已核验",
@@ -170,6 +171,7 @@ function download(rows: Row[], day: string) {
       "系统类型",
       "差额（账单减系统）",
       "候选记录",
+      "收款渠道",
     ],
     ...rows.map((r) => [
       labels[r.status],
@@ -189,6 +191,7 @@ function download(rows: Row[], day: string) {
           (c) => orderText(c) + " " + c.time + " ¥" + (c.cents / 100).toFixed(2)
         )
         .join(" / "),
+      r.receipt?.channelLabel,
     ]),
   ];
   const text = lines
@@ -197,9 +200,7 @@ function download(rows: Row[], day: string) {
         .map(
           (v = "", i) =>
             '"' +
-            ((i < 6 || i === 9 || i === 12) && /^\s*[=+@-]/.test(v)
-              ? "'"
-              : "") +
+            ((i < 6 || i === 9 || i >= 12) && /^\s*[=+@-]/.test(v) ? "'" : "") +
             v.replace(/"/g, '""') +
             '"'
         )
@@ -215,7 +216,11 @@ function download(rows: Row[], day: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 export default function Statement() {
-  const { canManageExpenses: manage, canViewOrderDetail } = useAccess();
+  const {
+    canManageExpenses: manage,
+    canViewOrderDetail,
+    canReconcileStored,
+  } = useAccess();
   const orderLink = (r: Order) =>
     canViewOrderDetail && r.orderId ? (
       <a
@@ -573,7 +578,11 @@ export default function Statement() {
     <main className="funds sqb-book">
       <header>
         <div>
-          <h1>收钱吧逐笔对账</h1>按北京时间核对每日收款
+          <h1>收钱吧逐笔对账</h1>
+          按北京时间核对外部收款及充值，储值消费单独核算。
+          {canReconcileStored && (
+            <a href={"/finance/stored-value?day=" + day}>查看储值余额对账 ↗</a>
+          )}
         </div>
         <Space wrap>
           <DatePicker
@@ -955,7 +964,8 @@ export default function Statement() {
                     )}
                   </div>
                   <div>
-                    {kindName(r.receipt) || "系统订单"}
+                    {kindName(r.receipt) || "系统订单"}{" "}
+                    {r.receipt?.channelLabel}
                     <b>{r.receipt?.serial || "—"}</b>
                     {r.status !== "grouped" &&
                       !!data.count &&

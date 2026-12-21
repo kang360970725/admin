@@ -12,6 +12,7 @@ import {
   message,
 } from "antd";
 import { useRef, useState } from "react";
+import Checklist, { type Task } from "./Checklist";
 import { Difference } from "./Difference";
 import "./analysis.less";
 import { money, useFinance } from "./shared";
@@ -30,6 +31,7 @@ const names = {
   contested: "同额待核",
 };
 type Order = {
+  channelLabel?: string;
   id: string;
   orderId?: number;
   serial: string;
@@ -68,6 +70,7 @@ type Card = {
   };
 };
 type Result = {
+  checklist?: Task[];
   day: string;
   difference: number;
   negative: number;
@@ -246,7 +249,7 @@ function Content({
         )}
         <small>
           {o.kind === "SUPPLEMENT" ? "补款 · " : ""}
-          {o.project}　{o.staff} · 系统记录 {o.time.slice(5)}
+          {o.channelLabel}　{o.project}　{o.staff} · 系统记录 {o.time.slice(5)}
           {o.assigned && " · 派单 " + o.assigned.slice(11)}
         </small>
         {o.opened && o.opened < o.time.slice(0, 10) && (
@@ -857,6 +860,16 @@ export default function Analysis(props: Props) {
             </>
           )}
         </div>
+        {!!data.checklist?.length && (
+          <Checklist
+            tasks={data.checklist}
+            canOpen={props.canOpen}
+            manage={props.manage}
+            inspect={props.inspect}
+            follow={props.follow}
+            show={show}
+          />
+        )}
         {!!exchanges.length && (
           <div className="sqba-exchange-lead">
             <h3>优先核实换单 · {exchanges.length} 条线索</h3>
@@ -898,7 +911,7 @@ export default function Analysis(props: Props) {
             )}
           </div>
         )}
-        {!!possible.length && (
+        {!data.checklist?.length && !!possible.length && (
           <>
             <h3>
               {exchanges.length ? "其他需排查的" : "先查这"} {possible.length}{" "}

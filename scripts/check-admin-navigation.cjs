@@ -86,7 +86,7 @@ assert.equal(sqb?.access, "canReconcileSqb");
 assert.equal(sqb.name, "收钱吧对账");
 assert.deepEqual(
   after.find((g) => g.path === "/nav-bills").children.slice(0, 3).map((n) => n.path),
-  ["/wallet/pending-bills", sqbPath, "/finance/equipment-rental-fees"]
+  ["/wallet/pending-bills", sqbPath, "/finance/stored-value"]
 );
 for (const [roleName, permissions, allowed] of [
   ["SUPER_ADMIN", [], true],
@@ -103,10 +103,16 @@ for (const [roleName, permissions, allowed] of [
     allowed ? [sqbPath] : []
   );
 }
+for (const [permissions, expected] of [
+  [["finance:dashboard:view"], false],
+  [["wallet:transactions:page"], false],
+  [["finance:dashboard:view","wallet:transactions:page"], true],
+  [["finance:expense:manage","finance:records:list"], true],
+]) assert.equal(access({currentUser:{permissions}}).canReconcileStored,expected);
 const rentalPath = "/finance/equipment-rental-fees";
 assert.deepEqual(
   leaves(after).filter((p) => p.startsWith("/finance/")),
-  [rentalPath, sqbPath]
+  [rentalPath, sqbPath, "/finance/stored-value"]
 );
 assert.equal(
   routes.find((r) => r.path === rentalPath)?.access,
