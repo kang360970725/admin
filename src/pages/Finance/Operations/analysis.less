@@ -309,3 +309,20 @@
     }
   }
 }
+
+.sqb-analysis .sqba-pick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(129, 90, 220, .07);
+  small { grid-column: 1 / -1; line-height: 1.5; }
+  @media (max-width: 560px) { grid-template-columns: minmax(0, 1fr); }
+}
+.sqba-pick-menu .ant-select-item-option-content {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}

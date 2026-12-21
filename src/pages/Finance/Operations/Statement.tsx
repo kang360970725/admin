@@ -61,6 +61,13 @@ export type Row = {
   duplicateAdjustment?: number;
   exchangeAdjustment?: number;
   exchangeSerial?: string;
+  exchangeLink?: {
+    originalDay: string;
+    originalReference: string;
+    newDay: string;
+    newSerial: string;
+    extraReference?: string;
+  };
   exchangeStale?: boolean;
   basis?: "dispatch" | "payment";
   at?: string;
@@ -86,6 +93,8 @@ type Totals = {
   }[];
   syncBlocked?: boolean;
   syncBlockedReason?: string;
+  syncHint?: string;
+  syncAttempt?: { day: string; at: string; message: string };
   syncSchedule?: { from: string | null; times: string[] };
   syncMode?: "off" | "preview" | "import";
   count: number;
@@ -256,7 +265,11 @@ export default function Statement() {
       setSavingDay((d) => (d === response.day ? undefined : d));
     }
   }, [response]);
-  const [request, follow] = useState<{ key: string; cardId?: string }>();
+  const [request, follow] = useState<{
+    key: string;
+    cardId?: string;
+    peerId?: string;
+  }>();
   const [jump, setJump] = useState(false);
   useEffect(() => {
     if (!jump || data?.day !== day) return;
@@ -280,6 +293,9 @@ export default function Statement() {
         [
           kindName(r.receipt),
           r.exchangeSerial,
+          r.exchangeLink?.newSerial,
+          r.exchangeLink?.originalReference,
+          r.exchangeLink?.extraReference,
           r.receipt?.serial,
           r.receipt?.staff,
           ...(r.receipt?.refs || []),
@@ -367,6 +383,10 @@ export default function Statement() {
     active?.groupId && active.status === "grouped"
       ? all.filter((r) => r.groupId === active.groupId)
       : [];
+  const exchangeTotal = group.reduce(
+    (sum, r) => sum + (r.exchangeAdjustment || 0),
+    0
+  );
   async function sync(confirmation?: string) {
     if (
       !manage ||
@@ -611,17 +631,45 @@ export default function Statement() {
         </Space>
       </header>
       {manage && schedule && (
-        <p className="sqb-schedule">
-          {schedule.from && schedule.times.length
-            ? `北京时间每天 ${schedule.times.join("、")} ${
-                mode === "import" ? "自动入账" : "自动试算（不保存）"
-              }，检查近 7 个已结束交易日，自 ${
-                schedule.from
-              } 起，已有日账或流水会跳过。`
-            : mode === "off"
-            ? "云端采集未启用"
-            : "仅手动采集，未启用定时任务"}
-        </p>
+        <div className="sqb-schedule">
+          <strong>
+            {mode === "import" && schedule.from
+              ? "自动入账已开启"
+              : "自动入账未开启"}
+          </strong>
+          {data?.syncHint && <div>{data.syncHint}</div>}
+          <div>
+            {schedule.from && schedule.times.length
+              ? `北京时间每天 ${schedule.times.join("、")} ${
+                  mode === "import" ? "自动入账" : "自动试算（不保存）"
+                }，检查近 7 个已结束交易日，自 ${
+                  schedule.from
+                } 起，已有日账或流水会跳过。`
+              : mode === "off"
+              ? "云端采集未启用"
+              : "仅手动采集，未启用定时任务"}
+          </div>
+          {schedule.from && mode === "import" && (
+            <div>
+              昨日账单 {yesterday} ·{" "}
+              {schedule.from > yesterday
+                ? "早于配置的起始日"
+                : day === yesterday && saved
+                ? "已保存"
+                : "次日 15:15 起巡检，服务恢复后补查"}
+            </div>
+          )}
+          {data?.syncAttempt && (
+            <div>
+              当前实例最近巡检 ·{" "}
+              {new Date(Date.parse(data.syncAttempt.at) + 28800000)
+                .toISOString()
+                .slice(5, 16)
+                .replace("T", " ")}{" "}
+              · 交易日 {data.syncAttempt.day} · {data.syncAttempt.message}
+            </div>
+          )}
+        </div>
       )}
       {manage && !!data?.count && (
         <MergePayment
@@ -638,7 +686,7 @@ export default function Statement() {
         <Analysis
           key={`analysis:${day}:${revision}`}
           merge={() => setMerge({ day })}
-          follow={(key, cardId) => follow({ key, cardId })}
+          follow={(key, cardId, peerId) => follow({ key, cardId, peerId })}
           cash={data.gross - data.refund}
           system={system}
           duplicateAdjustment={all.reduce(
@@ -1016,19 +1064,36 @@ export default function Statement() {
                     : "已核验的整组收款"}
                 </h3>
                 {active.exchangeSerial && (
-                  <p>
-                    原单 {active.exchangeSerial} ·{" "}
-                    {group.some((r) => r.exchangeAdjustment)
-                      ? "原款抵用 ¥" +
-                        money(
-                          group.reduce(
-                            (sum, r) => sum + (r.exchangeAdjustment || 0),
-                            0
-                          )
-                        )
-                      : "退款已计入系统净收"}
-                    。原始收支及退款状态保持不变。
-                  </p>
+                  <div style={{ overflowWrap: "anywhere" }}>
+                    <p>
+                      原单 {active.exchangeSerial} ·{" "}
+                      {exchangeTotal < 0
+                        ? "原款转出"
+                        : exchangeTotal > 0
+                        ? "原款抵用"
+                        : "退款已计入系统净收"}
+                      {exchangeTotal !== 0 &&
+                        " ¥" + money(Math.abs(exchangeTotal))}
+                    </p>
+                    {active.exchangeLink && (
+                      <>
+                        <p>
+                          {active.exchangeLink.originalDay} · 原付款流水
+                          <br />
+                          {active.exchangeLink.originalReference}
+                        </p>
+                        <p>
+                          {active.exchangeLink.newDay} · 新单{" "}
+                          {active.exchangeLink.newSerial}
+                          <br />
+                          {active.exchangeLink.extraReference
+                            ? "补差流水 " + active.exchangeLink.extraReference
+                            : "等额换单，无补差流水"}
+                        </p>
+                      </>
+                    )}
+                    <small>原始收支及退款状态保持不变。</small>
+                  </div>
                 )}
                 {group.map((r) => (
                   <p key={r.decision?.id}>

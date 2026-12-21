@@ -7,6 +7,7 @@ import {
   Empty,
   Input,
   Modal,
+  Select,
   Tag,
   message,
 } from "antd";
@@ -57,6 +58,7 @@ type Card = {
     refund: Order;
     state: "SUCCESS" | "MANUAL_REQUIRED";
     included: boolean;
+    priorRefundDay?: string;
     block?: string;
     evidence: string;
     original?: Order;
@@ -82,7 +84,7 @@ type Props = {
   canOpen: boolean;
   refresh: () => void;
   inspect: (day: string, query: string) => void;
-  follow: (key: string, cardId?: string) => void;
+  follow: (key: string, cardId?: string, peerId?: string) => void;
   merge: () => void;
 };
 const sum = (arr: { cents: number }[]) => arr.reduce((n, x) => n + x.cents, 0);
@@ -143,7 +145,7 @@ function Content({
         transferred &&
         !!serial.trim() &&
         !!originalRef.trim() &&
-        refs.length === 1 &&
+        refs.length <= 1 &&
         !proofMismatch));
 
   const cards = [...data.cards].sort(
@@ -153,6 +155,15 @@ function Content({
       Number(!a.difference) - Number(!b.difference) ||
       Math.abs(b.difference) - Math.abs(a.difference)
   );
+  const exchanges = cards.filter((c) => c.exchange);
+  const openCheck = (c: Card) => {
+    enter(c.bills.map((b) => (c.exchange ? b.refs[0] || "" : "")));
+    setSerial(c.exchange?.refund.serial || "");
+    setOriginalRef(c.exchange?.payment?.refs[0] || "");
+    setTransferred(false);
+    write("");
+    select(c);
+  };
   const shown = cards.filter(
     (c) =>
       (!selected || selected === c.id) &&
@@ -245,7 +256,9 @@ function Content({
         </div>
         <p>
           退款记录 ¥{money(credit)} · {x.refund.time} ·{" "}
-          {x.included
+          {x.priorRefundDay
+            ? "已在 " + x.priorRefundDay + " 扣除，核验后两日分别标注转出和抵用"
+            : x.included
             ? "已从系统净收中扣除，核验后不再重复调整"
             : "尚未从系统净收中扣除"}
         </p>
@@ -267,14 +280,17 @@ function Content({
             {c.orders.map(order)}
           </div>
           <div>
-            <small>收钱吧补差流水</small>
+            <small>
+              {c.bills.length ? "收钱吧补差流水" : "等额换单，无需补差"}
+            </small>
             {c.bills.map(bill)}
           </div>
         </div>
         <div className="sqba-related">
           <b>
-            疑似原款抵用 ¥{money(credit)} ＋ 补差 ¥{money(sum(c.bills))} ＝ 新单
-            ¥{money(sum(c.orders))}
+            疑似原款抵用 ¥{money(credit)}
+            {c.bills.length ? " ＋ 补差 ¥" + money(sum(c.bills)) : ""} ＝ 新单 ¥
+            {money(sum(c.orders))}
           </b>
           <p>{x.evidence}</p>
           <span>
@@ -364,6 +380,49 @@ function Content({
           </div>
         </>
       )}
+      {!!exchanges.length && manage && (
+        <div className="sqba-pick">
+          <b>跨日换单</b>
+          <Select
+            aria-label="选择存单和新订单"
+            classNames={{ popup: { root: "sqba-pick-menu" } }}
+            placeholder="搜索原单号、新单号、日期或流水号"
+            showSearch
+            value={undefined}
+            optionFilterProp="label"
+            options={exchanges.map((c) => ({
+              value: c.id,
+              label: [
+                c.exchange!.refund.serial,
+                "→",
+                c.orders[0]?.serial,
+                c.exchange!.payment?.time.slice(0, 10) ||
+                  c.exchange!.refund.time.slice(0, 10),
+                "¥" + money(-c.exchange!.refund.cents),
+                c.exchange!.payment?.refs[0],
+                c.bills[0]?.refs[0],
+                c.confirmable ? "" : "（待核实）",
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            }))}
+            onChange={(id) => {
+              const c = exchanges.find((x) => x.id === id);
+              if (!c) return;
+              if (c.confirmable && !c.exchange?.block) openCheck(c);
+              else {
+                locate(c.id);
+                setFilter("全部");
+                search("");
+              }
+            }}
+          />
+          <small>
+            回查前 90
+            天的退单。选定后带出已保存的原付款和补差流水，请对照付款凭证确认。
+          </small>
+        </div>
+      )}
       {!shown.length && <Empty description="暂无符合条件的线索" />}
       {shown.map((c) => (
         <article key={c.id}>
@@ -437,24 +496,21 @@ function Content({
                     ["combine", "overpay"].includes(c.kind) &&
                     c.bills[0]
                       ? follow(c.bills[0].key, c.id)
-                      : follow(c.orders[0]?.id || c.bills[0]?.key)
+                      : follow(
+                          c.orders[0]?.id || c.bills[0]?.key,
+                          undefined,
+                          c.kind === "duplicate" ? c.related[0]?.id : undefined
+                        )
                   }
                 >
-                  跟进核查
+                  {c.kind === "duplicate" ? "跟进核查 · 合并退单" : "跟进核查"}
                 </Button>
               )}
               {manage && c.confirmable && !c.exchange?.block && (
                 <Button
                   type="primary"
                   size="small"
-                  onClick={() => {
-                    enter(c.bills.map(() => ""));
-                    write("");
-                    setSerial("");
-                    setOriginalRef("");
-                    setTransferred(false);
-                    select(c);
-                  }}
+                  onClick={() => openCheck(c)}
                 >
                   {c.exchange
                     ? "核实换单"
@@ -468,7 +524,8 @@ function Content({
         </article>
       ))}
       <small>
-        从未匹配的订单和流水中查找两至三笔组合。跨日线索取前后七天已保存的账单，已登记的历史待办不受此范围限制。
+        从未匹配的订单和流水中查找两至三笔组合。跨日补收线索取前后七天已保存的账单，换单回查前
+        90 天退单，已登记的历史待办不受此范围限制。
       </small>
       <Modal
         title={
@@ -499,10 +556,11 @@ function Content({
                   type="warning"
                   showIcon
                   message="只登记对账结果，不改变订单退款状态。后续退款状态变化需重新核查。"
-                  description="请逐笔核实原付款、实际退款去向和本次补差凭证。确认后不能单笔撤销。"
+                  description="请核实原付款与退款去向，有补差时还需核对补差凭证。确认后不能单笔撤销。"
                 />
                 {exchangeDetails(active)}
                 <div className="sqba-exchange-form">
+                  <small>已带入原单号和已保存的流水号，请核实后再确认。</small>
                   <label>
                     原订单号
                     <Input
@@ -606,8 +664,7 @@ function lead(c: Card) {
       return (
         "疑似换单，原款 " +
         cash(-(c.exchange?.refund.cents || 0)) +
-        " 加补差 " +
-        cash(paid) +
+        (paid ? " 加补差 " + cash(paid) : "") +
         " 可付新单 " +
         cash(expected)
       );
@@ -752,7 +809,10 @@ export default function Analysis(props: Props) {
               )}
               {!!props.exchangeAdjustment && (
                 <span>
-                  已核实换单抵用 <Difference value={props.exchangeAdjustment} />
+                  {props.exchangeAdjustment < 0
+                    ? "已核实原款转出"
+                    : "已核实换单抵用"}{" "}
+                  <Difference value={props.exchangeAdjustment} />
                 </span>
               )}
               <span>
@@ -777,7 +837,11 @@ export default function Analysis(props: Props) {
                   </small>
                   <div>
                     {refundLabel(c.exchange)} ·{" "}
-                    {c.exchange.included ? "系统净收已扣减" : "系统净收未扣减"}
+                    {c.exchange.priorRefundDay
+                      ? "已在 " + c.exchange.priorRefundDay + " 扣减"
+                      : c.exchange.included
+                      ? "系统净收已扣减"
+                      : "系统净收未扣减"}
                   </div>
                 </div>
                 <b>
@@ -871,9 +935,9 @@ export default function Analysis(props: Props) {
             data={data}
             focus={focus}
             reload={reload}
-            follow={(key, cardId) => {
+            follow={(key, cardId, peerId) => {
               show(undefined);
-              props.follow(key, cardId);
+              props.follow(key, cardId, peerId);
             }}
             inspect={(day, q) => {
               show(undefined);

@@ -1,15 +1,18 @@
 import { financePost } from "@/services/api";
-import { Alert, Button, Input, Radio, Space, message } from "antd";
+import { Alert, Button, Checkbox, Input, Radio, Space, message } from "antd";
 
 import { useState } from "react";
 import { money, useFinance } from "./shared";
 import type { Row } from "./Statement";
 
 type Choice = NonNullable<Row["receipt"]> & {
+  project?: string;
   remaining: number;
   createdAt: string;
 };
 type Pair = {
+  warning?: string;
+  block?: string;
   token: string;
   options: Choice[];
   bill: NonNullable<Row["bill"]>;
@@ -26,7 +29,7 @@ export default function DuplicateVoid({
   editing,
   edit,
 }: {
-  item: { day: string; caseId: string; version: number };
+  item: { day: string; caseId: string; version: number; peerId?: string };
   busy: boolean;
   working: (v: boolean) => void;
   done: () => void;
@@ -41,7 +44,17 @@ export default function DuplicateVoid({
   const [selected, choose] = useState("");
   const [reason, write] = useState("");
   const [checking, review] = useState(false);
+  const [evidence, acknowledge] = useState(false);
   if (!data) return placeholder;
+  if (data.block)
+    return (
+      <Alert
+        type="warning"
+        showIcon
+        message="暂不能合并退单"
+        description={data.block}
+      />
+    );
   if (!data.token || data.options?.length !== 2) return null;
   const { bill, options, token } = data;
   const target = options.find((r) => r.id === selected);
@@ -50,12 +63,14 @@ export default function DuplicateVoid({
   const note = reason.trim();
   const close = () => {
     review(false);
+    acknowledge(false);
     choose("");
     write("");
     edit(false);
   };
   const submit = async () => {
-    if (!checking || !target || !note || busy) return;
+    if (!checking || !target || !note || busy || (data.warning && !evidence))
+      return;
     working(true);
     try {
       await financePost("sqb/void-duplicate", {
@@ -64,6 +79,7 @@ export default function DuplicateVoid({
         receiptId: target.id,
         note,
         confirmed: true,
+        ...(data.warning ? { evidenceConfirmed: evidence } : {}),
       });
       message.success("重复记录已冲减，真实流水已关联至 " + keep.serial);
       done();
@@ -81,7 +97,7 @@ export default function DuplicateVoid({
   };
   return (
     <section className="sqb-void">
-      <h3>两笔 {price}，只有一笔匹配流水</h3>
+      <h3>合并重复派单 · 两笔 {price} 对应一笔收款</h3>
       <p>
         收钱吧 {bill.time} · {price}
         <br />
@@ -89,7 +105,7 @@ export default function DuplicateVoid({
       </p>
       {!editing ? (
         <Button danger block disabled={busy} onClick={() => edit(true)}>
-          核实重复派单，选择退单
+          合并核查并选择退单
         </Button>
       ) : (
         <Space direction="vertical" size={12} style={{ width: "100%" }}>
@@ -97,8 +113,20 @@ export default function DuplicateVoid({
             type="warning"
             showIcon
             message="仅冲减系统重复记录，不向客户退款"
-            description="请先核对付款凭证和实际服务。若两笔均应收费，请返回登记补收。"
+            description="若原小时单已补收，另派的超时单属于重复派单，请选超时单「退整单」。确认后才会合并核验并调整钱包。"
           />
+          {data.warning && (
+            <>
+              <Alert type="warning" message={data.warning} />
+              <Checkbox
+                disabled={checking || busy}
+                checked={evidence}
+                onChange={(e) => acknowledge(e.target.checked)}
+              >
+                已核实两单是同一次服务，且只有上方这一笔真实付款
+              </Checkbox>
+            </>
+          )}
           <Radio.Group
             aria-label="选择要退的记录"
             disabled={checking || busy}
@@ -131,7 +159,7 @@ export default function DuplicateVoid({
                   )}
                 </div>
                 <small>
-                  开单{" "}
+                  {r.project && r.project + " · "}开单{" "}
                   {new Date(Date.parse(r.createdAt) + 28800000)
                     .toISOString()
                     .slice(5, 19)
@@ -194,7 +222,9 @@ export default function DuplicateVoid({
                 key="review"
                 danger
                 type="primary"
-                disabled={busy || !note || !target}
+                disabled={
+                  busy || !note || !target || (!!data.warning && !evidence)
+                }
                 onClick={() => review(true)}
               >
                 核对退单信息

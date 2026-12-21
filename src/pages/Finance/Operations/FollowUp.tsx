@@ -31,6 +31,7 @@ type Step = {
 };
 type Item = {
   cardId?: string;
+  peerId?: string;
   caseId: string;
   day: string;
   row: Row;
@@ -87,7 +88,7 @@ export default function FollowUp({
   request,
   consumed,
 }: {
-  request?: { key: string; cardId?: string };
+  request?: { key: string; cardId?: string; peerId?: string };
   consumed: () => void;
   day: string;
   manage: boolean;
@@ -133,7 +134,7 @@ export default function FollowUp({
       (i) =>
         i.row.receipt?.id === request.key || i.row.bill?.key === request.key
     );
-    if (item) show({ ...item, cardId: request.cardId });
+    if (item) show({ ...item, cardId: request.cardId, peerId: request.peerId });
     else message.info("待办已变化，请刷新后重查");
     consumed();
   }, [request, data]);
@@ -477,6 +478,23 @@ export default function FollowUp({
                   }
                 />
               )}
+              {active.peerId &&
+                (!data.canCorrect ||
+                  !manage ||
+                  !canReport ||
+                  active.stale ||
+                  latest(active)?.action === "reported") && (
+                  <Alert
+                    type="warning"
+                    showIcon
+                    message="暂不能合并退单"
+                    description={
+                      !manage || !data.canCorrect
+                        ? "需要财务记账和订单退款权限。"
+                        : "差额已变化或进入补收流程，请先核实当前跟进状态。"
+                    }
+                  />
+                )}
               {manage &&
                 data.canCorrect &&
                 !active.closed &&
@@ -485,9 +503,10 @@ export default function FollowUp({
                 r.status === "systemOnly" &&
                 latest(active)?.action !== "reported" && (
                   <DuplicateVoid
-                    key={active.caseId}
+                    key={active.caseId + (active.peerId || "")}
                     item={{
                       caseId: active.caseId,
+                      ...(active.peerId ? { peerId: active.peerId } : {}),
                       day: active.day,
                       version: latest(active)?.version || 0,
                     }}

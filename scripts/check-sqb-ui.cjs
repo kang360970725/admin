@@ -45,6 +45,7 @@ const antd = require('antd');
 const dayjs = require('dayjs');
 const { Simulate } = require('react-dom/test-utils');
 const duplicateKeys = [];
+let duplicateCase = false;
 const logError = console.error;
 console.error = (...args) => {
   if (/same key/.test(args[0])) duplicateKeys.push(args[1]);
@@ -219,10 +220,10 @@ async function financePost(path, body) {
         cards: [
           {
             id: cardId,
-            kind: 'unpaired',
+            kind: duplicateCase ? 'duplicate' : 'unpaired',
             orders: [row.receipt],
             bills: [],
-            related: [],
+            related: duplicateCase ? [orders[1].receipt] : [],
             relatedBills: [],
             difference: -3000,
             reason: 'test',
@@ -236,7 +237,7 @@ async function financePost(path, body) {
       return { canCorrect: manage, items: [{ caseId: 'C1', day, row, steps: [] }], archive: [] };
     case 'sqb/duplicate-options':
       return {
-        token: 'pair-token', bill: {...bill,cents:39500},
+        ...(body.peerId?{warning:'两单项目不同'}:{}),token: 'pair-token', bill: {...bill,cents:39500},
         options: [
           {...row.receipt, id:'SUPPLEMENT:1:55300', kind:'SUPPLEMENT', cents:39500, remaining:15800, createdAt:older+'T01:00:00Z'},
           {...orders[1].receipt, id:'ORDER:2', cents:39500, remaining:0, createdAt:day+'T01:00:00Z'},
@@ -404,12 +405,16 @@ async function checkExchange(day = exchangeDay) {
     await single(day);
     return;
   }
-  await click('核实换单', panel);
+  assert(button('核实换单',panel));
+  Simulate.mouseDown(panel.querySelector('.sqba-pick .ant-select-selector'),{button:0});
+  const choice = await wait(()=>all('.sqba-pick-menu .ant-select-item-option').find(n=>n.textContent.includes('OLD-ORDER-21')), 'pick historical order');
+  choice.click();
   const form = await wait(
     () => dialogs().find((node) => button('确认换单抵用', node)),
     'exchange verification',
   );
   const submit = button('确认换单抵用', form);
+  assert(panel.querySelector('.sqba-pick'), 'history selector');
   const checkbox = form.querySelector('input[type=checkbox]');
   const fill = async (field, value) => {
     const input = all('input,textarea', form).find((node) => node.placeholder.includes(field));
@@ -425,7 +430,11 @@ async function checkExchange(day = exchangeDay) {
   ];
   const requests = () =>
     calls.filter((c) => c.path === 'sqb/confirm-group' && c.body.id === exchangeId);
-  for (const [name, value] of proof) await fill(name, value);
+  for (const [name, value] of proof.slice(0, 3)) {
+    const el=all('input',form).find(n=>n.placeholder.includes(name));
+    assert.equal(el.value,value,'auto-filled '+name);
+  }
+  await fill(...proof[3]);
   assert(submit.disabled, 'a matching total must never imply a transfer');
   checkbox.click();
   await wait(() => !submit.disabled, 'transfer acknowledged');
@@ -454,12 +463,13 @@ async function checkExchange(day = exchangeDay) {
   );
 }
 async function checkDuplicate() {
+  duplicateCase = true;
   const requests=()=>calls.filter(c=>c.path==='sqb/void-duplicate');
   for(const [index,id,confirm] of [[1,'ORDER:2','确认退整单¥395.00'],[0,'SUPPLEMENT:1:55300','确认仅撤销补款¥395.00']]){
     await click('排查分析');
-    await click('跟进核查',await dialog('排查分析'));
+    await click(index===1 ? '跟进核查' : '跟进核查·合并退单',await dialog('排查分析'));
     const drawer=await dialog('差额跟进');
-    await click('核实重复派单，选择退单',drawer);
+    await click('合并核查并选择退单',drawer);
     const submit=await wait(()=>button('核对退单信息',drawer),'review');
     const radios=all('input[type=radio]',drawer);
     assert.equal(radios.length,2);
@@ -472,6 +482,10 @@ async function checkDuplicate() {
     assert(submit.disabled);
     const note='一笔付款、一次服务';
     Simulate.change(drawer.querySelector('.sqb-void textarea'),{target:{value:note}});
+    if(index===0){
+      assert(submit.disabled);
+      drawer.querySelector('.sqb-void input[type=checkbox]').click();
+    }
     await wait(()=>!submit.disabled,'enabled');
     const count=requests().length;
     submit.click();
@@ -482,7 +496,7 @@ async function checkDuplicate() {
     await click(confirm,drawer);
     await single(yesterday);
     assert.equal(requests().length,count+1);
-    assert.deepEqual(requests().at(-1).body,{day:yesterday,caseId:'C1',version:0,token:'pair-token',receiptId:id,note,confirmed:true});
+    assert.deepEqual(requests().at(-1).body,{day:yesterday,caseId:'C1',version:0,token:'pair-token',receiptId:id,note,confirmed:true,...(index===0?{peerId:'R2',evidenceConfirmed:true}:{})});
   }
 }
 async function checkBalance() {
@@ -558,6 +572,7 @@ async function main() {
     assert(!button('抓取试算') && !button('同步收钱吧'));
   }
   await checkDuplicate();
+  duplicateCase=false;
   await checkMerge();
   await checkBalance();
   await checkExchange(refundedDay);
