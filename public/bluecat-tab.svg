@@ -10,7 +10,9 @@
     <path d="M12 50 10 14Q10 6 17 10L37 23Q48 20 59 23L79 10Q86 6 86 14L84 50Q91 75 65 83L48 89 31 83Q5 75 12 50Z" fill="url(#fur)" stroke="#17152f" stroke-width="5"/>
 
     <path d="M15 61Q14 32 33 39L48 46 63 39Q82 32 81 61Q81 76 48 84Q15 76 15 61" fill="#fff"/>
-    <path d="M24 49 41 55Q40 67 31 64Q25 62 24 49M72 49 55 55Q56 67 65 64Q71 62 72 49" fill="#17152f"/>
+    <ellipse cx="33" cy="56" rx="6.4" ry="7.7" fill="#17152f"/>
+    <circle cx="35" cy="53.5" r="2.4" fill="white"/>
+    <path d="M69 51 57 57 69 59" fill="none" stroke="#17152f" stroke-width="6"/>
     <path d="M53 25 40 36H47L43 44 57 33H50Z" fill="white"/>
 
     <g stroke="#17152f" stroke-width="4.5" fill="#7448c4">

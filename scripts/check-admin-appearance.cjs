@@ -64,6 +64,18 @@ for (const hex of colors) {
     assert((light + 0.05) / (deep + 0.05) >= 4.5, hex + " link");
   }
 }
+const { default: access } = load("src/access.ts");
+for (const [permission, read, manage] of [
+  ["users:staff:page", false, false],
+  ["users:staff:wallet-stats:button", false, false],
+  ["wallet:transactions:page", true, false],
+  ["wallet:withdrawals:page", true, true],
+  ["finance:records:list", true, true],
+]) {
+  const rights = access({ currentUser: { permissions: [permission] } });
+  assert.equal(rights.canReadUserTransactions, read);
+  assert.equal(rights.canManageUserDeposit, manage);
+}
 const { recordCards } = load("src/utils/recordCards.ts");
 const columns = [{ title: "订单号", onCell: (row) => ({ id: row.id }) }];
 assert.deepEqual(recordCards(columns)[0].onCell({ id: 4 }), {

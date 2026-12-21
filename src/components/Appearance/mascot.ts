@@ -29,14 +29,14 @@ export function mascotSvg(
     <path d="M23 30Q48 10 73 30" stroke="white" stroke-opacity=".65" stroke-width="2.4" fill="none"/>`
     }
     <path d="M15 61Q14 32 33 39L48 46 63 39Q82 32 81 61Q81 76 48 84Q15 76 15 61" fill="#fff"/>
-    <path d="M24 49 41 55Q40 67 31 64Q25 62 24 49M72 49 55 55Q56 67 65 64Q71 62 72 49" fill="${ink}"/>
+    <ellipse cx="33" cy="56" rx="6.4" ry="7.7" fill="${ink}"/>
+    <circle cx="35" cy="53.5" r="2.4" fill="white"/>
+    <path d="M69 51 57 57 69 59" fill="none" stroke="${ink}" stroke-width="${small ? 6 : 4.4}"/>
     <path d="M53 25 40 36H47L43 44 57 33H50Z" fill="white"/>
     ${
       small
         ? ""
-        : `<path d="M28 64l-3 4m8-3-2 3m37-4 3 4m-8-3 2 3" stroke="${glow}" stroke-width="2.5"/>
-    <circle cx="35" cy="57" r="2" fill="white"/><circle cx="61" cy="57" r="2" fill="white"/>
-    <path d="M44 63Q48 61 52 63L48 67Z" fill="${ink}"/>
+        : `<path d="M44 63Q48 61 52 63L48 67Z" fill="${ink}"/>
     <path d="M40 69Q44 73 48 67Q52 73 56 69" stroke="${ink}" stroke-width="3" fill="none"/>`
     }
     <g stroke="${ink}" stroke-width="4.5" fill="${frame}">
