@@ -3,10 +3,12 @@ import { useAccess } from "@umijs/max";
 import {
   Alert,
   Button,
+  Checkbox,
   DatePicker,
   Drawer,
   Empty,
   Input,
+  Popconfirm,
   Select,
   Space,
   Tag,
@@ -47,7 +49,13 @@ type Item = {
 type Report = {
   day: string;
   items: Item[];
-  groups: { orders: Item[]; risk: number; serviceRisk: number }[];
+  canRefund: boolean;
+  groups: {
+    token: string;
+    orders: Item[];
+    risk: number;
+    serviceRisk: number;
+  }[];
   notes: {
     id: number;
     userId: number;
@@ -64,6 +72,142 @@ function duration(x: Item) {
         (x.seconds % 60) +
         " 秒";
 }
+function DuplicateRefund({
+  day,
+  active,
+  group,
+  busy,
+  working,
+  done,
+}: {
+  day: string;
+  active: Item;
+  group: Report["groups"][number];
+  busy: boolean;
+  working: (v: boolean) => void;
+  done: () => void;
+}) {
+  const [reason, write] = useState(""),
+    [keepId, select] = useState<number>(),
+    [checked, check] = useState(false);
+  const usable = (r: Item) =>
+    r.state === "储值消费" &&
+    !r.issues.length &&
+    !r.credit &&
+    !r.refunds &&
+    r.net > 0 &&
+    r.service >= 0;
+  const others = group.orders
+    .slice(group.orders.findIndex((r) => r.id === active.id) + 1)
+    .filter(usable);
+  const keep = others.find((o) => o.id === keepId);
+  if (
+    !usable(active) ||
+    active.seconds == null ||
+    active.seconds < 0 ||
+    active.seconds > 60 ||
+    !others.length
+  )
+    return <p>仅支持退回前面的短单，请核实要保留的后续订单和扣款凭证。</p>;
+  const ready = !!keep && checked && !!reason.trim() && !busy;
+  const refund = async () => {
+    if (!ready) return;
+    working(true);
+    try {
+      await financePost("stored-value/refund", {
+        day,
+        id: active.id,
+        keepId,
+        token: group.token,
+        note: reason.trim(),
+        confirmed: true,
+      });
+      message.success("已退回原会员余额，相关收益已冲正");
+    } catch (e: any) {
+      message.error(
+        e?.response?.data?.message ||
+          e?.data?.message ||
+          "请刷新核实退款结果，勿重复操作"
+      );
+    } finally {
+      working(false);
+      done();
+    }
+  };
+  return (
+    <Space
+      direction="vertical"
+      size={12}
+      style={{ width: "100%", marginTop: 16, overflowWrap: "anywhere" }}
+    >
+      <h3>核实重复后退单</h3>
+      <Alert
+        type="warning"
+        showIcon
+        message={"退回 " + active.serial + " · ¥" + money(active.net)}
+        description={
+          "退回原会员余额，冲减本单服务者净收益 ¥" +
+          money(active.service) +
+          "，同步撤销相关分佣。每次仅退这一单。"
+        }
+      />
+      <Select
+        style={{ width: "100%" }}
+        disabled={busy}
+        aria-label="保留订单"
+        value={keepId}
+        placeholder="选择保留的实际服务订单"
+        onChange={(v) => {
+          select(v);
+          check(false);
+        }}
+        options={others.map((o) => ({
+          value: o.id,
+          label: o.serial + " · " + duration(o),
+        }))}
+      />
+      <Input.TextArea
+        disabled={busy}
+        value={reason}
+        placeholder="填写重复派单原因和核查凭证，将写入订单和钱包"
+        maxLength={80}
+        rows={3}
+        onChange={(e) => {
+          write(e.target.value);
+          check(false);
+        }}
+      />
+      <Checkbox
+        checked={checked}
+        disabled={!keep || !reason.trim() || busy}
+        onChange={(e) => check(e.target.checked)}
+      >
+        已核实两笔实际扣款和服务记录，确认所退订单未提供独立服务
+      </Checkbox>
+      <Popconfirm
+        disabled={!ready}
+        title={"确认退回 ¥" + money(active.net) + "？"}
+        description={
+          <div style={{ maxWidth: 240, overflowWrap: "anywhere" }}>
+            退 {active.serial}
+            <br />
+            保留 {keep?.serial}
+            <br />
+            本次将实际变更会员及收益钱包。
+          </div>
+        }
+        onConfirm={refund}
+        okText="确认退单"
+        cancelText="取消"
+        okButtonProps={{ danger: true }}
+      >
+        <Button block danger disabled={!ready} loading={busy}>
+          退单并冲正收益
+        </Button>
+      </Popconfirm>
+    </Space>
+  );
+}
 function Ledger({ day }: { day: string }) {
   const { canViewOrderDetail: canOpen, canManageExpenses: manage } =
     useAccess();
@@ -78,6 +222,7 @@ function Ledger({ day }: { day: string }) {
     [busy, working] = useState(false);
   if (!data) return <section>{placeholder}</section>;
   const active = data.items.find((r) => r.id === id);
+  const group = data.groups.find((g) => g.orders.some((o) => o.id === id));
   const sum = (f: (r: Item) => number) =>
     money(data.items.reduce((n, r) => n + f(r), 0));
   const duplicate = (x: Item) =>
@@ -223,7 +368,7 @@ function Ledger({ day }: { day: string }) {
         ))}
       </section>
       <Drawer
-        width={480}
+        width="min(100vw, 480px)"
         title="储值扣退核查"
         open={!!active}
         onClose={() => !busy && open(undefined)}
@@ -273,6 +418,16 @@ function Ledger({ day }: { day: string }) {
             ))}
             {!active.entries.length && <p>未找到会员钱包扣退流水</p>}
             <p>服务者净收益 ¥{money(active.service)} · 已排除冲正流水</p>
+            {data.canRefund && group && (
+              <DuplicateRefund
+                key={active.id + group.token}
+                {...{ day, active, group, busy, working }}
+                done={() => {
+                  open(undefined);
+                  refresh();
+                }}
+              />
+            )}
             <h3>跟进记录</h3>
             {data.notes
               .filter((n) => n.targetId === id)

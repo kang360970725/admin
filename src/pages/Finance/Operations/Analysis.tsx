@@ -14,6 +14,7 @@ import {
 import { useRef, useState } from "react";
 import Checklist, { type Task } from "./Checklist";
 import { Difference } from "./Difference";
+import { DailyPool } from "./Pool";
 import "./analysis.less";
 import { money, useFinance } from "./shared";
 
@@ -84,6 +85,8 @@ type Props = {
   cash: number;
   system: number;
   explained: number;
+  pool?: import("./Pool").Summary;
+  openPool: () => void;
   duplicateAdjustment: number;
   exchangeAdjustment: number;
   canOpen: boolean;
@@ -742,6 +745,8 @@ export default function Analysis(props: Props) {
   } = useFinance<Result>("sqb/analysis", { day: props.day });
   const [focus, show] = useState<string>();
   const adjusted = !!(
+    props.pool?.poolEffect ||
+    props.pool?.inherited ||
     props.explained ||
     props.exchangeAdjustment ||
     props.duplicateAdjustment
@@ -755,6 +760,7 @@ export default function Analysis(props: Props) {
           <Difference
             value={
               raw -
+              (props.pool?.poolEffect || 0) -
               props.explained +
               (props.exchangeAdjustment || 0) +
               (props.duplicateAdjustment || 0)
@@ -790,8 +796,8 @@ export default function Analysis(props: Props) {
       ? "收钱吧到账少于系统记录"
       : remaining > 0
       ? "收钱吧到账多于系统记录"
-      : data.cards.length
-      ? "金额已对上，还有记录要核实"
+      : data.cards.length || (props.pool && !props.pool.clear)
+      ? "净差为零，仍有记录待核实"
       : "当日金额一致";
   return (
     <>
@@ -840,6 +846,20 @@ export default function Analysis(props: Props) {
                   跨日核验调整 <Difference value={-props.explained} />
                 </span>
               )}
+              {!!props.pool?.inherited && (
+                <span>
+                  存单 / 换单抵用 <Difference value={props.pool.inherited} />
+                </span>
+              )}
+              {!!props.pool &&
+                !!(props.pool.poolEffect + props.pool.inherited) && (
+                  <span>
+                    跨日资金分配{" "}
+                    <Difference
+                      value={-props.pool.poolEffect - props.pool.inherited}
+                    />
+                  </span>
+                )}
               {!!props.duplicateAdjustment && (
                 <span>
                   重复派单已冲减{" "}
@@ -860,6 +880,13 @@ export default function Analysis(props: Props) {
             </>
           )}
         </div>
+        {props.pool && (
+          <DailyPool
+            summary={props.pool}
+            manage={props.manage}
+            show={props.openPool}
+          />
+        )}
         {!!data.checklist?.length && (
           <Checklist
             tasks={data.checklist}

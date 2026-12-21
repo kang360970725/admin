@@ -6,6 +6,7 @@ import type { Row } from "./Statement";
 
 type Options = {
   token?: string;
+  claim?: string;
   orders: NonNullable<Row["receipt"]>[];
   bill: NonNullable<Row["bill"]>;
   cents: number;
@@ -34,6 +35,7 @@ export default function CustomerBalance({
   edit,
   canOpen,
 }: Props) {
+  const [voucher, typeVoucher] = useState("");
   const [code, enter] = useState(""),
     [queried, lookup] = useState(""),
     [mode, select] = useState(""),
@@ -46,6 +48,7 @@ export default function CustomerBalance({
   const reset = () => {
     confirm(false);
     select("");
+    typeVoucher("");
     edit(false);
     write("");
     enter("");
@@ -68,16 +71,27 @@ export default function CustomerBalance({
       />
     ) : null;
   const { bill, orders, cents, gameId, member, held, canCredit } = data;
+  const claim = data.claim;
+  const income = mode === "income";
+  const destination =
+    held || claim === "会员充值"
+      ? "credit"
+      : claim === "预存款"
+      ? "note"
+      : claim === "其他收入"
+      ? "income"
+      : "";
   const amount = "¥" + money(cents);
   const note = reason.trim();
   const credit = mode === "credit";
   const ready =
     !busy &&
     confirmed &&
+    (!claim || voucher.trim() === bill.refs[0]) &&
     !!note &&
     (credit
       ? canCredit && member && code.trim() === queried
-      : mode === "note" && !held);
+      : (mode === "note" || income) && !held);
   async function save() {
     if (!ready || !data?.token) return;
     working(true);
@@ -89,11 +103,13 @@ export default function CustomerBalance({
         note,
         memberCode: credit ? queried : "",
         confirmed: true,
-        reference: bill.refs[0],
+        reference: claim ? voucher.trim() : bill.refs[0],
       });
       message.success(
         credit
           ? amount + " 已转入会员余额"
+          : income
+          ? amount + " 已登记为其他收入"
           : amount + " 已登记在客服余额备注，未充值"
       );
       done();
@@ -113,14 +129,28 @@ export default function CustomerBalance({
     <section className="sqb-balance">
       <div className="sqb-balance-total">
         <span>
-          {held ? "客服留存 · 尚未充值" : "客户可能多付"}
+          {held
+            ? "客服留存 · 尚未充值"
+            : claim
+            ? "待核实 · " + claim
+            : "客户可能多付"}
           <strong>{amount}</strong>
         </span>
-        收钱吧 ¥{money(bill.cents)} − 订单 ¥{money(bill.cents - cents)}
+        {claim ? (
+          "收钱吧整笔流水，请排除跨日付款及已入账记录"
+        ) : (
+          <>
+            收钱吧 ¥{money(bill.cents)} − 订单 ¥{money(bill.cents - cents)}
+          </>
+        )}
       </div>
       <p>
-        游戏 ID {gameId}
-        <br />
+        {gameId && (
+          <>
+            游戏 ID {gameId}
+            <br />
+          </>
+        )}
         流水 {bill.refs[0]} · {bill.time.slice(5)}
       </p>
       {orders.map((o) => (
@@ -145,20 +175,24 @@ export default function CustomerBalance({
             <Button
               block
               type="primary"
-              disabled={busy}
+              disabled={busy || (destination === "credit" && !canCredit)}
               onClick={() => {
                 edit(true);
-                if (held) select("credit");
+                select(destination);
               }}
             >
-              {held ? "将留存金额转入会员余额" : "核实多付款去向"}
+              {held
+                ? "将留存金额转入会员余额"
+                : claim
+                ? "核实并登记" + claim
+                : "核实多付款去向"}
             </Button>
           )}
           {!canCredit && <small>转入钱包需会员手动充值权限。</small>}
         </>
       ) : (
         <Space direction="vertical" size={12} style={{ width: "100%" }}>
-          {!held && (
+          {!destination && (
             <Radio.Group
               aria-label="多付金额去向"
               disabled={busy}
@@ -218,6 +252,18 @@ export default function CustomerBalance({
               description="核实后计入原交易日，仍可在「客服余额备注」中查询并转入会员余额。"
             />
           )}
+          {claim && (
+            <Input
+              disabled={busy}
+              autoComplete="off"
+              placeholder="核对付款凭证，输入完整流水号"
+              value={voucher}
+              onChange={(e) => {
+                typeVoucher(e.target.value);
+                confirm(false);
+              }}
+            />
+          )}
           {!!mode && (
             <>
               <Input.TextArea
@@ -235,13 +281,17 @@ export default function CustomerBalance({
               <Checkbox
                 checked={confirmed}
                 disabled={
-                  busy || (credit && (!member || queried !== code.trim()))
+                  busy ||
+                  (!!claim && voucher.trim() !== bill.refs[0]) ||
+                  (credit && (!member || queried !== code.trim()))
                 }
                 onChange={(e) => confirm(e.target.checked)}
               >
                 已核对付款凭证和客户归属，确认将 {amount}{" "}
                 {credit
                   ? "充入会员 " + (member?.memberCode || "余额")
+                  : income
+                  ? "登记为其他收入，不充值"
                   : "登记为客户留存款"}
                 ，此前未处理过这笔钱
               </Checkbox>
@@ -258,7 +308,7 @@ export default function CustomerBalance({
                 disabled={!ready}
                 onClick={save}
               >
-                {credit ? "确认充值 " : "确认留存 "}
+                {credit ? "确认充值 " : income ? "确认入账 " : "确认留存 "}
                 {amount}
               </Button>
             )}

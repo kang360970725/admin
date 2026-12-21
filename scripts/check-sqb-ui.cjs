@@ -82,6 +82,7 @@ async function financePost(path, body) {
       skipped:0,gross:38800,refund:0,fee:0,settlement:388};
   }
   const day = body.day;
+  if(path==='sqb/hourly-audit')return {checked:2,items:[{day:auditDay,serial:'HIST-144',id:99,paid:14400,pending:9600,confirmed:0,gap:4800,full:true,refunds:[]}]};
   if(path==='stored-value/list'){
     const items=[10,7,3150].map((seconds,i)=>({id:i+1,serial:'BAL-'+i,opened:day+' 19:45:46',assigned:day+' 19:45:46',
       seconds,issues:[],entries:[],debit:12800,net:12800,service:10360,expected:12800,paid:12800,refunds:0,
@@ -228,8 +229,16 @@ async function financePost(path, body) {
       };
   }
   switch (path) {
+    case 'sqb/pool':
+      return {day,sourceDay:day,items:[{...row.receipt,remaining:3000,due:3000}],history:[],originals:[],
+        funds:[{lineKey:bill.key,ref:bill.refs[0],face:5000,remaining:5000,used:0,time,status:'billOnly'}]};
+    case 'sqb/pool-preview':
+      assert.deepEqual(body,{day,sourceDay:day,lineKey:'line1',sourceId:undefined,receiptId:'R1',cents:3000});
+      return {token:'pool-test',basis:'按凭证核销',sourceLeft:2000,targetLeft:0,cents:3000,before:-1500,after:-1500};
     case 'sqb/list':
       return {
+        pool:{raw:-1500,more:5000,less:6500,remaining:-1500,allocated:0,trialCount:0,contestedCount:0,inherited:0,poolEffect:0,
+          breakdown:[{label:'订单收款待核实',count:3,cents:-6500}]},
         day,
         syncMode: day === older ? 'import' : 'preview',
         syncBlocked: day === blocked ? true : undefined,
@@ -365,6 +374,24 @@ async function dialog(title) {
     () => dialogs().length === 1 && dialogs()[0].textContent.includes(title) && dialogs()[0],
     title,
   );
+}
+async function checkPool() {
+  await click(manage?'查看资金与核销':'查看资金去向');
+  const panel=await dialog('收款资金池');
+  await click(manage?'选择订单':'试算',panel);
+  const selector=await wait(()=>panel.querySelector('.ant-select-selector'),'target selector');
+  Simulate.mouseDown(selector,{button:0});
+  const item=await wait(()=>all('.ant-select-item-option').find(n=>n.textContent.includes('TEST-101')),'pool target');
+  item.click();
+  await click('只读试算',panel);
+  await wait(()=>panel.textContent.includes('核销后原款剩'),'pool preview');
+  assert(panel.textContent.includes('20.00'));
+  assert(panel.textContent.includes('同日核销不改变净差额'));
+  const confirm=all('button',panel).find(n=>n.textContent.includes('确认核销'));
+  assert(manage ? confirm?.disabled : !confirm);
+  panel.querySelector('.ant-drawer-close').click();
+  await single(yesterday);
+  assert(!calls.some(c=>['sqb/pool-confirm','sqb/pool-undo'].includes(c.path)));
 }
 async function checkMerge() {
   await click('合并付款');
@@ -615,6 +642,10 @@ async function main() {
     ),
   );
   await single(yesterday);
+  assert(!calls.some(x=>x.path==='sqb/hourly-audit'));
+  await click('开始检查');
+  await wait(()=>document.body.textContent.includes('HIST-144'),'historical hourly refund');
+  assert(document.body.textContent.includes('登记少了 ¥48.00'));
   for (const day of [yesterday, older, yesterday]) {
     Simulate.change(document.querySelector('#select-day'), {
       target: { value: day },
@@ -657,6 +688,7 @@ async function main() {
   await single(yesterday);
   await checkDuplicate();
   duplicateCase=false;
+  await checkPool();
   await checkMerge();
   await checkBalance();
   await checkExchange(refundedDay);
@@ -685,6 +717,7 @@ async function main() {
   await checkExchange();
   Simulate.change(document.querySelector('#select-day'), { target: { value: yesterday } });
   await single(yesterday);
+  await checkPool();
   assert(!button('合并付款'));
   await click('排查分析');
   assert(!button('跟进核查', await dialog('排查分析')));
@@ -698,6 +731,7 @@ async function main() {
   await click('核查');
   const audit=await dialog('储值扣退核查');
   assert(!button('仅保存跟进记录',audit));
+  assert(!button('退单并冲正收益',audit));
   assert(calls.slice(beforeLedger).every(x=>x.path==='stored-value/list'));
   assert.deepEqual(duplicateKeys, []);
   console.log(

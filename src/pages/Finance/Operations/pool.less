@@ -1,0 +1,57 @@
+.pool-overview,
+.pool-book {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+  .pool-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    flex-wrap: wrap;
+  }
+  small,
+  p {
+    display: block;
+    color: var(--bc-muted, #687285);
+    font-size: 13px;
+  }
+  article {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--bc-border, rgba(127, 127, 145, 0.2));
+  }
+  .pool-plan {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 16px;
+    .ant-input-number,
+    .ant-select {
+      width: 100%;
+    }
+  }
+}
+.pool-overview {
+  margin-top: 14px;
+  border-top: 1px solid var(--bc-border, rgba(127, 127, 145, 0.2));
+  padding-top: 12px;
+  .pool-line {
+    margin-bottom: 6px;
+  }
+}
+.pool-book p {
+  margin: 12px 0;
+}
+@media (max-width: 520px) {
+  .pool-book .ant-tabs-tab + .ant-tabs-tab {
+    margin-left: 16px;
+  }
+}
+.pool-buckets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-size: 13px;
+  margin: 4px 0;
+  color: var(--bc-muted, #687285);
+}

@@ -25,8 +25,10 @@ import { useEffect, useRef, useState } from "react";
 import Analysis from "./Analysis";
 import { Difference, PreviousUnpaid, type Previous } from "./Difference";
 import FollowUp from "./FollowUp";
+import HourlyAudit from "./HourlyAudit";
 import MergePayment, { canMerge } from "./MergePayment";
 import "./operations.less";
+import Pool, { type Summary } from "./Pool";
 import { money, today, useFinance } from "./shared";
 import "./statement.less";
 import TrialDetails, { type TrialResult } from "./TrialDetails";
@@ -49,7 +51,10 @@ type Order = {
   refs: string[];
 };
 export type Row = {
+  poolUsed?: number;
+  poolStale?: boolean;
   balance?: {
+    claim?: string;
     gameId: string;
     cents: number;
     serials: string[];
@@ -97,6 +102,7 @@ type Totals = {
   syncHint?: string;
   syncAttempt?: { day: string; at: string; message: string };
   syncSchedule?: { from: string | null; times: string[] };
+  pool?: Summary;
   syncMode?: "off" | "preview" | "import";
   count: number;
   gross: number;
@@ -130,6 +136,7 @@ const kinds: Record<string, string> = {
   REFUND: "订单退款",
   RECHARGE: "会员充值",
   BALANCE_NOTE: "客服余额留存",
+  OTHER_INCOME: "其他收入",
 };
 const kindName = (r?: Order) => (r ? kinds[r.kind || ""] || "系统收款" : "");
 const orderText = (r?: Order) =>
@@ -147,6 +154,18 @@ const labels: Record<string, string> = {
   reviewed: "人工处理",
   changed: "仍有差异",
 };
+const remaining = (r: Row) =>
+  (r.bill?.cents || 0) -
+  (r.receipt?.cents || 0) -
+  (r.bill ? 1 : -1) * (r.poolUsed || 0);
+const statusText = (r: Row) =>
+  r.poolStale
+    ? "核销待复核"
+    : r.poolUsed
+    ? r.status === "grouped"
+      ? "资金池已核销"
+      : "部分核销"
+    : labels[r.status];
 const problem = (r: Row) =>
   !["matched", "reviewed", "offset", "recovered", "grouped"].includes(r.status);
 const amount = (n?: number | null) => (n == null ? "—" : money(n));
@@ -169,12 +188,13 @@ function download(rows: Row[], day: string) {
       "手续费",
       "处理备注",
       "系统类型",
-      "差额（账单减系统）",
+      "资金池已核销",
+      "差额（扣除资金池核销）",
       "候选记录",
       "收款渠道",
     ],
     ...rows.map((r) => [
-      labels[r.status],
+      statusText(r),
       r.bill?.time,
       r.bill?.refs.join(" / "),
       r.receipt?.serial,
@@ -185,7 +205,8 @@ function download(rows: Row[], day: string) {
       ),
       r.decision?.reason,
       kindName(r.receipt),
-      (((r.bill?.cents || 0) - (r.receipt?.cents || 0)) / 100).toFixed(2),
+      ((r.poolUsed || 0) / 100).toFixed(2),
+      (remaining(r) / 100).toFixed(2),
       r.candidates
         ?.map(
           (c) => orderText(c) + " " + c.time + " ¥" + (c.cents / 100).toFixed(2)
@@ -293,6 +314,8 @@ export default function Statement() {
     heading?.scrollIntoView({ behavior: "smooth" });
     setJump(false);
   }, [data, day, jump]);
+  const [poolQuery, setPoolQuery] = useState("");
+  const [poolDay, openPool] = useState<string>();
   const [revision, bump] = useState(0);
   const refresh = () => {
     refreshDay();
@@ -347,7 +370,8 @@ export default function Statement() {
   const breakdown = Object.entries(kinds)
     .filter(
       ([kind]) =>
-        kind !== "BALANCE_NOTE" || all.some((r) => r.receipt?.kind === kind)
+        !["BALANCE_NOTE", "OTHER_INCOME"].includes(kind) ||
+        all.some((r) => r.receipt?.kind === kind)
     )
     .map(([kind, label]) => {
       const entries = all.filter((r) => r.receipt?.kind === kind);
@@ -741,6 +765,8 @@ export default function Statement() {
             0
           )}
           exchangeAdjustment={exchangeAdjustment}
+          openPool={() => openPool(day)}
+          pool={data.pool}
           explained={explained}
           day={day}
           manage={manage}
@@ -754,10 +780,25 @@ export default function Statement() {
           }}
         />
       )}
+      {!!data?.count && data.pool && (
+        <Pool
+          key={day}
+          day={day}
+          open={poolDay === day}
+          historyQuery={poolQuery}
+          close={() => {
+            openPool(undefined);
+            setPoolQuery("");
+          }}
+          manage={manage}
+          canOpen={canViewOrderDetail}
+          refresh={refresh}
+        />
+      )}
       {!!credits.length && (
         <div className="sqb-credit-summary">
           <strong>
-            当天已核实多付款 ¥
+            当天已核实多付及认领 ¥
             {money(credits.reduce((n, r) => n + (r.receipt?.cents || 0), 0))}
           </strong>
           {credits.some((r) => r.receipt?.kind === "RECHARGE") && (
@@ -767,6 +808,19 @@ export default function Statement() {
                 credits.reduce(
                   (n, r) =>
                     n + (r.receipt?.kind === "RECHARGE" ? r.receipt.cents : 0),
+                  0
+                )
+              )}
+            </span>
+          )}
+          {credits.some((r) => r.receipt?.kind === "OTHER_INCOME") && (
+            <span>
+              其他收入 ¥
+              {money(
+                credits.reduce(
+                  (s, r) =>
+                    s +
+                    (r.receipt?.kind === "OTHER_INCOME" ? r.receipt.cents : 0),
                   0
                 )
               )}
@@ -787,6 +841,7 @@ export default function Statement() {
           )}
         </div>
       )}
+      <HourlyAudit canOpen={canViewOrderDetail} />
       {data && (
         <FollowUp
           request={request}
@@ -939,10 +994,11 @@ export default function Statement() {
                           : "green"
                       }
                     >
-                      {labels[r.status]}
+                      {statusText(r)}
                     </Tag>
                     {(r.bill || r.receipt)?.time.slice(11)}
                     <small>{ref(r)}</small>
+                    {!!r.poolUsed && <small>已核销 ¥{money(r.poolUsed)}</small>}
                     {r.exchangeSerial && (
                       <small>
                         {r.exchangeStale ? "换单已变化，请复核" : "已核验换单"}{" "}
@@ -971,12 +1027,7 @@ export default function Statement() {
                       !!data.count &&
                       (r.bill?.cents || 0) !== (r.receipt?.cents || 0) && (
                         <small>
-                          差额{" "}
-                          <Difference
-                            value={
-                              (r.bill?.cents || 0) - (r.receipt?.cents || 0)
-                            }
-                          />
+                          差额 <Difference value={remaining(r)} />
                         </small>
                       )}
                     {r.candidates?.some((c) => !c.time.startsWith(day)) && (
@@ -1118,7 +1169,7 @@ export default function Statement() {
         )}
       </Modal>
       <Drawer
-        title={active && labels[active.status]}
+        title={active && statusText(active)}
         width={480}
         open={!!active}
         onClose={() => {
@@ -1133,7 +1184,9 @@ export default function Statement() {
                   {active.groupKind === "duplicateVoid"
                     ? "重复派单已冲减 · 未向客户退款"
                     : active.groupKind === "customerBalance"
-                    ? "客户多付款已核实"
+                    ? group.some((r) => r.receipt?.orderId)
+                      ? "客户多付款已核实"
+                      : "收款认领已核实"
                     : active.exchangeSerial
                     ? "已核验换单抵用"
                     : "已核验的整组收款"}
@@ -1176,6 +1229,8 @@ export default function Statement() {
                       r.receipt?.id.startsWith("CREDIT:") &&
                       (r.receipt.kind === "RECHARGE"
                         ? "已充入会员余额 · "
+                        : r.receipt.kind === "OTHER_INCOME"
+                        ? "其他收入 · "
                         : "余额留存，未充值 · ")}
                     {r.groupKind === "duplicateVoid" &&
                       (r.duplicateAdjustment
@@ -1215,11 +1270,7 @@ export default function Statement() {
             {active.status !== "grouped" && !!data?.count && (
               <h3>
                 账单减系统　
-                <Difference
-                  value={
-                    (active.bill?.cents || 0) - (active.receipt?.cents || 0)
-                  }
-                />
+                <Difference value={remaining(active)} />
               </h3>
             )}
             {active.status !== "grouped" || !group.length ? (
@@ -1344,12 +1395,26 @@ export default function Statement() {
                 跟进核查
               </Button>
             )}
+            {(active.poolStale || !!active.poolUsed) && (
+              <Button
+                onClick={() => {
+                  setPoolQuery(
+                    active.bill?.refs[0] || active.receipt?.serial || ""
+                  );
+                  openPool(day);
+                  setActive(undefined);
+                }}
+              >
+                查看资金池核销记录
+              </Button>
+            )}
             {active.decision ? (
               <>
                 <p>
                   处理人 #{active.decision.operatorId}　{active.decision.reason}
                 </p>
                 {manage &&
+                  !active.decision.reason.startsWith("资金池") &&
                   active.status !== "recovered" &&
                   active.status !== "grouped" &&
                   !active.exchangeStale && (

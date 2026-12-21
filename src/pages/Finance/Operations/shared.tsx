@@ -14,6 +14,7 @@ export function useFinance<T>(
     | "expenses/list"
     | "stored-value/list"
     | "sqb/list"
+    | "sqb/pool"
     | "sqb/backlog"
     | "sqb/duplicate-options"
     | "sqb/balance-options"

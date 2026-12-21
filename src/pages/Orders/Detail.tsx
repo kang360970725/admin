@@ -1617,7 +1617,7 @@ const OrderDetailPage: React.FC = () => {
     const canRefund = hasOrderPermission('orders:detail:refund:button');
     const canEditOrder = hasOrderPermission('orders:detail:edit:button');
     const canDispatchOrder = hasOrderPermission('orders:detail:dispatch:button');
-    const canUpdatePaid = hasOrderPermission('orders:detail:update-paid:button');
+    const canUpdatePaid = order?.status !== 'REFUNDED' && hasOrderPermission('orders:detail:update-paid:button');
     const canConfirmComplete = hasOrderPermission('orders:detail:confirm-complete:button');
     const canAdminAccept = hasOrderPermission('orders:detail:admin-accept:button');
     const canArchiveDispatch = hasOrderPermission('orders:detail:archive:button');
@@ -2022,7 +2022,8 @@ const OrderDetailPage: React.FC = () => {
     }, [order]);
 
     const isHourly = billingMode === 'HOURLY';
-    const regularHourly = isHourly && !order?.customerUserId && !order?.isGifted && order?.balanceSettlementMode !== 'RESERVE_CAPTURE';
+    const regularHourly = order?.manualHourlyPaidCents != null ||
+        (isHourly && !order?.customerUserId && !order?.isGifted && order?.balanceSettlementMode !== 'RESERVE_CAPTURE');
     const netHourly = regularHourly && (order?.hourlyNetBasis || toNum(order?.paidAmount) > toNum(order?.settlementBaseAmount)
         || order?.refunds?.some((r: any) => ['SUCCESS', 'MANUAL_REQUIRED'].includes(r.status) && Number(r.amount) > 0));
     const isGuaranteed = billingMode === 'GUARANTEED'; //保底单
@@ -2436,8 +2437,11 @@ const OrderDetailPage: React.FC = () => {
     );
     const refundMaxAmount = useMemo(() => {
         const manual = ['MANUAL_CONFIRMED', 'MANUAL_SHOUQIANBA', 'MANUAL'].includes(order?.latestPayment?.channel);
-        const paid = regularHourly && manual && Number(order?.paidAmount) > 0
-            ? Number(order.paidAmount) : toNum(order?.latestPayment?.amount ?? order?.paidAmount ?? order?.finalPayableAmount ?? 0);
+        const paid = order?.manualHourlyPaidCents != null
+            ? Number(order.manualHourlyPaidCents) / 100
+            : regularHourly && manual && Number(order?.paidAmount) > 0
+              ? Number(order.paidAmount)
+              : toNum(order?.latestPayment?.amount ?? order?.paidAmount ?? order?.finalPayableAmount ?? 0);
         const refunded = (Array.isArray(order?.refunds) ? order.refunds : [])
             .filter((r: any) => ['SUCCESS', 'MANUAL_REQUIRED'].includes(r.status)).reduce(
             (sum: number, item: any) => sum + toNum(item?.amount),
@@ -2993,12 +2997,47 @@ const OrderDetailPage: React.FC = () => {
 
     // ✅ 对账提示（以钱包流水为准）
     const ws = walletEarningsSummary as any;
+    const registeredRefunds = (order?.refunds || []).filter((item: any) =>
+        ['SUCCESS', 'MANUAL_REQUIRED'].includes(item.status) && item.channel !== 'SQB_DUPLICATE_VOID');
+    const registeredCents = registeredRefunds.reduce((sum: number, item: any) =>
+        sum + Math.round(toNum(item.amount) * 100), 0);
+    const hourlyRefundGap = order?.manualHourlyPaidCents != null && order.status === 'REFUNDED' &&
+        !order.refunds?.some((item: any) => item.channel === 'SQB_DUPLICATE_VOID')
+        ? order.manualHourlyPaidCents - registeredCents : 0;
     const ReconcileHintBlock = (
         <Card size="small" style={{borderRadius: 14}}>
             <Space direction="vertical" size={10} style={{width: '100%'}}>
+                {!!hourlyRefundGap && (
+                    <Alert type="warning" showIcon
+                        message={`全退登记${hourlyRefundGap > 0 ? '少' : '多'}了 ¥${(Math.abs(hourlyRefundGap) / 100).toFixed(2)}`}
+                        description="请核对原收款、补收、换单和实际退款凭证，勿直接按差额补退。"/>
+                )}
+                {!!registeredRefunds.length && (
+                    <details open={!!hourlyRefundGap} style={{overflowWrap: 'anywhere'}}>
+                        <summary style={{cursor: 'pointer'}}>
+                            退款登记 {registeredRefunds.length} 笔 · 合计 ¥{(registeredCents / 100).toFixed(2)}
+                            {pendingManualRefund && ' · 含待确认金额'}
+                        </summary>
+                        {registeredRefunds.map((item: any) => (
+                            <div key={item.id} style={{marginTop: 10}}>
+                                <Tag color={item.status === 'MANUAL_REQUIRED' ? 'orange' : 'green'}>
+                                    {item.status === 'MANUAL_REQUIRED' ? '待线下确认' : '已登记成功'}
+                                </Tag>
+                                {item.refundType === 'FULL' ? '全退' : '部分退'} ¥{toNum(item.amount).toFixed(2)}
+                                <br/>{item.reason || '未填原因'}
+                                <br/><Typography.Text type="secondary">
+                                    {item.refundNo} · {dayjs(item.createdAt).format('YYYY-MM-DD HH:mm:ss')}
+                                    {item.operatorId && ' · 操作人 #' + item.operatorId}
+                                </Typography.Text>
+                            </div>
+                        ))}
+                    </details>
+                )}
                 {(order?.reconciliationLogs || []).map((log: any) => (
                     <Alert key={log.id} showIcon type={log.action === 'SQB_DUPLICATE_VOID' ? 'warning' : 'info'}
-                        message={log.action === 'SQB_BALANCE_CREDIT' ? '客户多付款已转入会员余额'
+                        message={log.action === 'STORED_DUPLICATE_REFUND' ? '储值重复派单已退单 · 会员余额已退回，相关收益已冲正'
+                            : log.action === 'STORED_DUPLICATE_KEEP' ? '储值重复派单已核实 · 本单保留'
+                            : log.action === 'SQB_BALANCE_CREDIT' ? '客户多付款已转入会员余额'
                             : log.action === 'SQB_BALANCE_NOTE' ? '客户多付款登记留存'
                             : log.action === 'SQB_DUPLICATE_VOID' ? '重复派单已冲减 · 未向客户退款' : '重复派单已核实 · 本单保留收款'}
                         description={<div style={{overflowWrap: 'anywhere'}}>
@@ -3315,7 +3354,7 @@ const OrderDetailPage: React.FC = () => {
                                         ? `已预占 ¥${Number(order?.balanceReservedAmount || 0).toFixed(2)}`
                                         : '储值已结算'}
                             </Tag>
-                        ) : isHourly ? <Tag style={{marginLeft: 8}}>小时单可补收</Tag> : null}
+                        ) : isHourly && canUpdatePaid ? <Tag style={{marginLeft: 8}}>小时单可补收</Tag> : null}
                     </Descriptions.Item>
                     <Descriptions.Item label="结算金额">
                         ¥{(() => {
@@ -4177,6 +4216,7 @@ const OrderDetailPage: React.FC = () => {
                         onChange={(value) => setRefundAmount(value == null ? null : Number(value))}
                     />
                     <Typography.Text type="secondary">
+                        {order?.manualHourlyPaidCents != null && <>含补收累计实付 ¥{(order.manualHourlyPaidCents / 100).toFixed(2)}，已登记退款 ¥{(order.manualHourlyPaidCents / 100 - refundMaxAmount).toFixed(2)}（包含待确认）。<br/></>}
                         当前最多可退 ¥{refundMaxAmount.toFixed(2)}；小于该金额即为部分退款。
                     </Typography.Text>
 

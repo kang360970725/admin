@@ -42,7 +42,10 @@ type Item = {
   stale?: boolean;
   evidence?: Row["bill"];
 };
-const amount = (r: Row) => (r.bill?.cents || 0) - (r.receipt?.cents || 0);
+const amount = (r: Row) =>
+  (r.bill?.cents || 0) -
+  (r.receipt?.cents || 0) -
+  (r.bill ? 1 : -1) * (r.poolUsed || 0);
 const latest = (i: Item) => i.steps[i.steps.length - 1];
 const state = (i: Item) =>
   i.closed
@@ -57,7 +60,11 @@ const state = (i: Item) =>
     ? "跟进中"
     : "待核查";
 const reason = (r: Row) =>
-  r.status === "ambiguous"
+  r.poolStale
+    ? "资金池核销需复核"
+    : r.poolUsed
+    ? "部分核销，余款待查"
+    : r.status === "ambiguous"
     ? "多笔同额争用"
     : r.status === "amount"
     ? "同流水号金额不符"
@@ -91,7 +98,8 @@ const actionNames: Record<string, string> = {
   reported: "登记补收",
   verified: "确认抵消",
   balance_note: "客服余额备注",
-  balance_credit: "多付款已充值",
+  balance_credit: "已转入会员余额",
+  other_income: "已核实其他收入",
   duplicate_void: "重复派单已冲减",
 };
 export default function FollowUp({
@@ -250,6 +258,46 @@ export default function FollowUp({
     amount(r) < 0 &&
     ["systemOnly", "amount"].includes(r.status);
   // Search the full unresolved history, including payments outside the analysis window.
+  const rank = (a: Item, b: Item) => {
+    const [payment, order] = a.row.bill && !a.row.receipt ? [a, b] : [b, a];
+    const refs = payment.row.bill?.refs || [];
+    const report = latest(order);
+    const serial = order.row.receipt?.serial;
+    const notes = payment.steps.map((s) => s.note).join(" ");
+    const mentions = (i: Item) =>
+      i.steps.some((s) =>
+        refs.some((ref) => ref.length >= 8 && s.note.includes(ref))
+      );
+    if (order.evidence?.key && order.evidence.key === payment.row.bill?.key)
+      return [0, "云端已匹配登记凭证，仍需人工确认"] as const;
+    if (
+      report?.action === "reported" &&
+      report.paidDay === payment.day &&
+      refs.includes(report.reference || "")
+    )
+      return [1, "登记的补收日期和流水号相同"] as const;
+    if (
+      (serial && serial.length >= 6 && notes.includes(serial)) ||
+      mentions(order)
+    )
+      return [2, "跟进记录提到对应单号或流水号"] as const;
+    const peer = order.links?.find((l) => {
+      const related = items.find((i) => i.caseId === l.caseId);
+      return (
+        related &&
+        (mentions(related) ||
+          (related.row.receipt?.serial &&
+            notes.includes(related.row.receipt.serial)))
+      );
+    });
+    if (peer) return [3, peer.basis + "，关联订单有凭证线索"] as const;
+    if (report?.action === "reported" && report.paidDay === payment.day)
+      return [4, "补收日期相同，需检查流水号"] as const;
+    return [
+      5,
+      payment.day > order.day ? "仅同额 · 可能后补" : "仅同额 · 可能预付",
+    ] as const;
+  };
   const sameAmount =
     active && !active.closed && !active.stale
       ? items
@@ -266,8 +314,9 @@ export default function FollowUp({
           )
           .sort(
             (a, b) =>
+              rank(active, a)[0] - rank(active, b)[0] ||
               Math.abs(dayjs(a.day).diff(dayjs(active.day))) -
-              Math.abs(dayjs(b.day).diff(dayjs(active.day)))
+                Math.abs(dayjs(b.day).diff(dayjs(active.day)))
           )
       : [];
   const disabled =
@@ -381,7 +430,7 @@ export default function FollowUp({
             <div>
               <b>
                 {i.row.balance
-                  ? "游戏 ID " + i.row.balance.gameId
+                  ? i.row.balance.claim || "游戏 ID " + i.row.balance.gameId
                   : order(i.row.receipt) ||
                     i.row.bill?.refs[0] ||
                     "原记录已变化"}
@@ -459,7 +508,8 @@ export default function FollowUp({
                 )}
               {r.balance ? (
                 <p>
-                  {active.day} · 游戏 ID {r.balance.gameId} ·{" "}
+                  {active.day} ·{" "}
+                  {r.balance.claim || "游戏 ID " + r.balance.gameId} ·{" "}
                   {actionNames[latest(active)?.action || ""]} ¥
                   {money(r.balance.cents)}
                   <br />
@@ -548,6 +598,8 @@ export default function FollowUp({
                       <p>
                         {i.day} · {order(i.row.receipt) || i.row.bill?.refs[0]}
                         　{reason(i.row)}
+                        <br />
+                        <small>{rank(active, i)[1]}</small>
                       </p>
                       <Space wrap>
                         <Button
@@ -656,105 +708,113 @@ export default function FollowUp({
                     }}
                   />
                 )}
-              {manage && !editing && !active.closed && !active.stale && (
-                <>
-                  <h3>本次处理</h3>
-                  <Space direction="vertical" style={{ width: "100%" }}>
-                    <Select
-                      aria-label="处理方式"
-                      style={{ width: "100%" }}
-                      value={action}
-                      onChange={change}
-                      options={Object.entries(actionNames)
-                        .filter(
-                          ([a]) =>
-                            (a === "investigate" &&
-                              latest(active)?.action !== "reported") ||
-                            (a === "reported" && canReport) ||
-                            (a === "verified" && active.evidence)
-                        )
-                        .map(([value, label]) => ({ value, label }))}
-                    />
-                    {action === "investigate" && unclaimed(active) && (
-                      <>
-                        <Select
-                          aria-label="认领用途"
-                          allowClear
-                          placeholder="认领用途（可选）"
-                          value={claim}
-                          onChange={setClaim}
-                          style={{ width: "100%" }}
-                          options={claims.map((value) => ({
-                            value,
-                            label: value,
-                          }))}
-                        />
-                        <small>
-                          记录付款方、关联订单号或充值凭证。认领只登记用途，仍待核实，不会充值或抵消。
-                        </small>
-                      </>
-                    )}
-                    {action === "reported" && (
-                      <>
-                        <DatePicker
-                          aria-label="补收日期"
-                          allowClear={false}
-                          value={dayjs(paidDay)}
-                          disabledDate={(d) =>
-                            d.format("YYYY-MM-DD") <= active.day ||
-                            d.format("YYYY-MM-DD") > today()
-                          }
-                          onChange={(d) => d && date(d.format("YYYY-MM-DD"))}
-                        />
-                        <Input
-                          value={reference}
-                          maxLength={128}
-                          onChange={(e) => ref(e.target.value)}
-                          placeholder="收钱吧完整流水号"
-                        />
-                        <small>
-                          应补 ¥{money(-amount(r))}
-                          。登记不会抵消，待补收日流水同步后复核。
-                        </small>
-                      </>
-                    )}
-                    <Input.TextArea
-                      rows={3}
-                      maxLength={200}
-                      value={note}
-                      onChange={(e) => write(e.target.value)}
-                      placeholder="填写核查依据、收款凭证或跟进情况"
-                    />
-                    {action === "verified" ? (
-                      <Popconfirm
-                        title="确认凭证与此订单一致并抵消？"
-                        description="同时核销两日对应差额，保留原始账单和核查记录。"
-                        onConfirm={save}
-                        disabled={disabled}
-                      >
+              {r.poolUsed || r.poolStale ? (
+                <p>该笔由收款资金池管理，请在资金池查看或撤销核销。</p>
+              ) : null}
+              {manage &&
+                !r.poolUsed &&
+                !r.poolStale &&
+                !editing &&
+                !active.closed &&
+                !active.stale && (
+                  <>
+                    <h3>本次处理</h3>
+                    <Space direction="vertical" style={{ width: "100%" }}>
+                      <Select
+                        aria-label="处理方式"
+                        style={{ width: "100%" }}
+                        value={action}
+                        onChange={change}
+                        options={Object.entries(actionNames)
+                          .filter(
+                            ([a]) =>
+                              (a === "investigate" &&
+                                latest(active)?.action !== "reported") ||
+                              (a === "reported" && canReport) ||
+                              (a === "verified" && active.evidence)
+                          )
+                          .map(([value, label]) => ({ value, label }))}
+                      />
+                      {action === "investigate" && unclaimed(active) && (
+                        <>
+                          <Select
+                            aria-label="认领用途"
+                            allowClear
+                            placeholder="认领用途（可选）"
+                            value={claim}
+                            onChange={setClaim}
+                            style={{ width: "100%" }}
+                            options={claims.map((value) => ({
+                              value,
+                              label: value,
+                            }))}
+                          />
+                          <small>
+                            记录付款方、关联订单号或充值凭证。仅登记用途不会抵消。登记会员充值、预存款或其他收入后，重新打开待办核实入账。
+                          </small>
+                        </>
+                      )}
+                      {action === "reported" && (
+                        <>
+                          <DatePicker
+                            aria-label="补收日期"
+                            allowClear={false}
+                            value={dayjs(paidDay)}
+                            disabledDate={(d) =>
+                              d.format("YYYY-MM-DD") <= active.day ||
+                              d.format("YYYY-MM-DD") > today()
+                            }
+                            onChange={(d) => d && date(d.format("YYYY-MM-DD"))}
+                          />
+                          <Input
+                            value={reference}
+                            maxLength={128}
+                            onChange={(e) => ref(e.target.value)}
+                            placeholder="收钱吧完整流水号"
+                          />
+                          <small>
+                            应补 ¥{money(-amount(r))}
+                            。登记不会抵消，待补收日流水同步后复核。
+                          </small>
+                        </>
+                      )}
+                      <Input.TextArea
+                        rows={3}
+                        maxLength={200}
+                        value={note}
+                        onChange={(e) => write(e.target.value)}
+                        placeholder="填写核查依据、收款凭证或跟进情况"
+                      />
+                      {action === "verified" ? (
+                        <Popconfirm
+                          title="确认凭证与此订单一致并抵消？"
+                          description="同时核销两日对应差额，保留原始账单和核查记录。"
+                          onConfirm={save}
+                          disabled={disabled}
+                        >
+                          <Button
+                            type="primary"
+                            disabled={disabled}
+                            loading={busy}
+                          >
+                            核验并抵消
+                          </Button>
+                        </Popconfirm>
+                      ) : (
                         <Button
                           type="primary"
                           disabled={disabled}
                           loading={busy}
+                          onClick={save}
                         >
-                          核验并抵消
+                          {action === "reported"
+                            ? "登记补收，等待复核"
+                            : "保存跟进记录"}
                         </Button>
-                      </Popconfirm>
-                    ) : (
-                      <Button
-                        type="primary"
-                        disabled={disabled}
-                        loading={busy}
-                        onClick={save}
-                      >
-                        {action === "reported"
-                          ? "登记补收，等待复核"
-                          : "保存跟进记录"}
-                      </Button>
-                    )}
-                  </Space>
-                </>
-              )}
+                      )}
+                    </Space>
+                  </>
+                )}
             </div>
           )}
         </Drawer>
