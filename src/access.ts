@@ -109,6 +109,8 @@ export default function access(initialState: { currentUser?: any } | undefined) 
     canAssignStaffRole,
     canAssignInternalRole,
     canManageStaffUsers,
+    canReadUserTransactions: isSuperAdmin || has('wallet:transactions:page') || has('wallet:withdrawals:page') || has('finance:records:list'),
+    canManageUserDeposit: isSuperAdmin || has('wallet:withdrawals:page') || has('finance:records:list'),
     canViewStaffWalletStats: isSuperAdmin || has('users:staff:wallet-stats:button'),
     canChangeLevel: isSuperAdmin || has('users:staff:change-level:button'),
     canResetPassword: canResetStaffPassword || canResetInternalPassword,

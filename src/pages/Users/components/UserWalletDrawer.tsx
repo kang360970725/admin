@@ -1,4 +1,6 @@
 import React from 'react';
+import { useAccess, useModel } from 'umi';
+import { useIsMobile } from '@/utils/useIsMobile';
 import {
     Drawer,
     Tabs,
@@ -25,7 +27,11 @@ import {
 import { maskPhone } from '@/utils/privacy';
 
 export default function UserWalletDrawer(props: any) {
-    const { visible, user, onClose } = props;
+    const { visible, user, onClose, onChanged } = props;
+    const mobile = useIsMobile();
+    const access = useAccess();
+    const { initialState } = useModel('@@initialState');
+    const canRead = access.canReadUserTransactions || (user?.id != null && Number(user.id) === Number(initialState?.currentUser?.id));
 
     const wallet = user?.wallet || {};
 
@@ -267,38 +273,42 @@ export default function UserWalletDrawer(props: any) {
 
     return (
         <Drawer
-            title={`用户钱包 - ${maskPhone(user?.phone)}`}
-            width={950}
+            title={`${user?.name || "用户"}的钱包 · ${maskPhone(user?.phone)}`}
+            width={mobile ? '100%' : 950}
+            rootClassName={mobile ? 'staff-wallet-drawer' : undefined}
+            styles={mobile ? { body: { padding: '8px 14px' } } : undefined}
             open={visible}
             onClose={onClose}
             destroyOnClose
         >
             <Tabs
+                key={user?.id}
+                tabBarGutter={mobile ? 8 : 32}
                 items={[
                     {
                         key: 'overview',
                         label: '钱包概览',
                         children: (
                             <>
-                                <Row gutter={24} style={{ marginTop: 10 }}>
-                                    <Col span={6}>
-                                        <Statistic title="可用余额" value={available} precision={1} prefix="¥" />
+                                <Row gutter={[12, 16]} style={{ marginTop: 10 }}>
+                                    <Col xs={12} md={6}>
+                                        <Statistic title="可用余额" value={available} precision={2} prefix="¥" />
                                     </Col>
 
-                                    <Col span={6}>
-                                        <Statistic title="冻结余额" value={frozen} precision={1} prefix="¥" />
+                                    <Col xs={12} md={6}>
+                                        <Statistic title="冻结余额" value={frozen} precision={2} prefix="¥" />
                                     </Col>
 
-                                    <Col span={6}>
-                                        <Statistic title="保证金账户" value={deposit} precision={1} prefix="¥" />
+                                    <Col xs={12} md={6}>
+                                        <Statistic title="保证金账户" value={deposit} precision={2} prefix="¥" />
                                     </Col>
 
-                                    <Col span={6}>
-                                        <Statistic title="总余额" value={total} precision={1} prefix="¥" />
+                                    <Col xs={12} md={6}>
+                                        <Statistic title="总余额" value={total} precision={2} prefix="¥" />
                                     </Col>
                                 </Row>
 
-                                <Row style={{ marginTop: 24 }}>
+                                {access.canManageUserDeposit && <Row style={{ marginTop: 24, gap: 12 }}>
                                     <Button
                                         type="primary"
                                         onClick={() => {
@@ -311,7 +321,6 @@ export default function UserWalletDrawer(props: any) {
                                     </Button>
                                     <Button
                                         danger
-                                        style={{ marginLeft: 12 }}
                                         disabled={deposit <= 0}
                                         onClick={() => {
                                             setRefundAmount(0);
@@ -321,12 +330,12 @@ export default function UserWalletDrawer(props: any) {
                                     >
                                         手动退还保证金
                                     </Button>
-                                </Row>
+                                </Row>}
                             </>
                         ),
                     },
 
-                    {
+                    ...(canRead ? [{
                         key: 'transactions',
                         label: '钱包流水',
                         children: (
@@ -334,7 +343,8 @@ export default function UserWalletDrawer(props: any) {
                                 rowKey="id"
                                 columns={walletColumns}
                                 search={{ labelWidth: 'auto' }}
-                                pagination={{ pageSize: 20 }}
+                                pagination={{ pageSize: 20, simple: mobile }}
+                                scroll={{ x: 'max-content' }}
                                 request={async (params) => {
                                     const { current, pageSize, ...rest } = params;
 
@@ -353,9 +363,9 @@ export default function UserWalletDrawer(props: any) {
                                 }}
                             />
                         ),
-                    },
+                    }] : []),
 
-                    {
+                    ...(access.canManageUserDeposit ? [{
                         key: 'deposit',
                         label: '保证金流水',
                         children: (
@@ -363,7 +373,8 @@ export default function UserWalletDrawer(props: any) {
                                 rowKey="id"
                                 columns={depositColumns}
                                 search={false}
-                                pagination={{ pageSize: 20 }}
+                                pagination={{ pageSize: 20, simple: mobile }}
+                                scroll={{ x: 'max-content' }}
                                 request={async (params) => {
                                     const { current, pageSize } = params;
 
@@ -381,7 +392,7 @@ export default function UserWalletDrawer(props: any) {
                                 }}
                             />
                         ),
-                    },
+                    }] : []),
                 ]}
             />
 
@@ -416,6 +427,8 @@ export default function UserWalletDrawer(props: any) {
                         });
 
                         message.success('保证金缴纳成功');
+                        onChanged?.();
+                        onClose();
 
                         setDepositModal(false);
                         setDepositManualSource(undefined);
@@ -471,6 +484,7 @@ export default function UserWalletDrawer(props: any) {
                         if (!refundRemark.trim()) return void message.error('请填写保证金退还原因');
                         await manualDepositRefund({ userId: user?.id, amount: refundAmount, remark: refundRemark });
                         message.success('保证金已退还至服务者可用余额');
+                        onChanged?.();
                         setRefundModal(false);
                         setRefundAmount(0);
                         setRefundRemark('');

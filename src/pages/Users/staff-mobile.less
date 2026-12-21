@@ -1,0 +1,38 @@
+.staff-mobile {
+  overflow-wrap: anywhere;
+  .staff-meta { color: var(--bc-muted); font-size: 12px; margin-top: 4px; }
+  .staff-wallet {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    text-align: left;
+    align-items: center;
+    width: 100%;
+    margin: 12px 0 6px;
+    padding: 12px 10px;
+    gap: 6px;
+    color: var(--bc-muted);
+    background: var(--bc-tint);
+    border: 0;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 12px;
+    b { display: block; color: var(--bc-text); font-size: 15px; font-variant-numeric: tabular-nums; }
+    strong { color: var(--bc-accent); font-size: 14px; }
+  }
+  .staff-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 44px;
+    gap: 8px;
+    border-bottom: 1px solid var(--bc-tint);
+  }
+  .ant-collapse { margin: 4px -8px; }
+  .ant-collapse-content-box { overflow-wrap: anywhere; }
+  .ant-btn { min-height: 36px; }
+}
+.staff-wallet-drawer {
+  .ant-statistic-content { font-size: clamp(16px, 5vw, 22px); overflow-wrap: anywhere; }
+  .ant-tabs-nav-list { width: 100%; justify-content: space-between; }
+  .ant-tabs-tab { font-size: 13px; }
+}

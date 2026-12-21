@@ -1,3 +1,4 @@
+import './staff-mobile.less';
 import React, {useEffect, useRef, useState} from 'react';
 import { AdminTable as ProTable } from '@/components/AdminTable';
 import { PageContainer } from '@ant-design/pro-components';
@@ -104,14 +105,14 @@ const renderRecentReviews = (record: any) => {
             {rows.slice(0, 3).map((item: any, idx: number) => (
                 <div key={`${record?.id || 'user'}_${item?.orderId || idx}_${idx}`} style={{ padding: '6px 8px', background: 'var(--bc-soft,#fafafa)', borderRadius: 6 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                        <span style={{ color: '#1677ff', fontSize: 12 }}>
+                        <span style={{ color: 'var(--bc-accent)', fontSize: 12 }}>
                             {item?.ratingLabel || '评价'} · {Number(item?.score || 0).toFixed(1)} 分
                         </span>
-                        <span style={{ color: '#999', fontSize: 12 }}>
+                        <span style={{ color: 'var(--bc-muted)', fontSize: 12 }}>
                             {item?.createdAt ? dayjs(item.createdAt).format('MM-DD HH:mm') : '-'}
                         </span>
                     </div>
-                    <div style={{ color: '#333', fontSize: 12, marginTop: 4 }}>
+                    <div style={{ color: 'var(--bc-text)', fontSize: 12, marginTop: 4 }}>
                         {String(item?.reviewRemark || '').trim() || '用户未填写文字评价'}
                     </div>
                 </div>
@@ -991,91 +992,83 @@ export default function UsersPage() {
         );
     };
 
+    const renderAssessment = (record: any) => (
+        <Switch
+            aria-label="活跃度考核"
+            checkedChildren="开"
+            unCheckedChildren="关"
+            checked={record?.activityAssessmentEnabled !== false}
+            disabled={!access.canEditStaffUser || String(record?.staffEmploymentStatus || 'ACTIVE') !== 'ACTIVE'}
+            onChange={async (enabled) => {
+                try {
+                    await adminSetStaffActivityEnabled({ userId: Number(record.id), enabled });
+                } catch (error: any) {
+                    message.error(error?.response?.data?.message || '考核设置更新失败');
+                    return;
+                }
+                message.success(enabled ? '已开启活跃度考核，72小时后开始计算' : '已关闭活跃度考核');
+                actionRef.current?.reload();
+            }}
+        />
+    );
+
+    const renderWithdraw = (record: any) => (
+        <Switch
+            aria-label="允许提现"
+            disabled={sceneConfig.key === 'STAFF' && !access.canEditStaffUser}
+            checked={!!record?.canWithdraw}
+            checkedChildren="开"
+            unCheckedChildren="关"
+            onChange={(checked) => {
+                Modal.confirm({
+                    title: checked ? '确认开启提现权限？' : '确认关闭提现权限？',
+                    onOk: () => handleToggleWithdraw(record, checked),
+                });
+            }}
+        />
+    );
+
     const renderMobileStaffCard = (_: any, record: any) => {
-        const available = Number(record?.wallet?.availableBalance ?? 0);
-        const frozen = Number(record?.wallet?.frozenBalance ?? 0);
-        const tags = Array.isArray(record?.staffTags) ? record.staffTags : [];
-        const ratingName = record?.staffRating?.name || '未设置评级';
-        const reviewCount = Number(record?.reviewStats?.reviewCount ?? 0);
-        const reviewAvg = Number(record?.reviewStats?.averageScore ?? 0);
-
+        const tags = Array.isArray(record.staffTags) ? record.staffTags : [];
+        const rating = record.staffRating;
+        const binding = record.wechatBindings?.[0];
+        const reviews = record.reviewStats;
+        const timestamp = (date?: string) => date ? `${formatDaysAgo(date)} · ${dayjs(date).format('YYYY-MM-DD HH:mm')}` : '从未';
         return (
-            <Card
-                size="small"
-                style={{ marginBottom: 12, borderRadius: 14 }}
-                bodyStyle={{ padding: 12 }}
-            >
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                    <div style={{ minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                            <strong style={{ fontSize: 15 }}>{record?.name || '-'}</strong>
-                            {getStaffEmploymentTag(record)}
-                        </div>
-                        <div style={{ color: '#666', fontSize: 12, marginTop: 4 }}>
-                            #{record?.id} · {maskPhone(record?.phone)}
-                        </div>
-                    </div>
-                    <Badge
-                        status={
-                            String(record?.staffEmploymentStatus || 'ACTIVE') === 'ACTIVE'
-                                ? 'success'
-                                : String(record?.staffEmploymentStatus || 'ACTIVE') === 'FROZEN'
-                                    ? 'warning'
-                                    : 'default'
-                        }
-                        text={
-                            String(record?.staffEmploymentStatus || 'ACTIVE') === 'ACTIVE'
-                                ? '正常'
-                                : String(record?.staffEmploymentStatus || 'ACTIVE') === 'FROZEN'
-                                    ? '冻结中'
-                                    : String(record?.staffEmploymentStatus || 'ACTIVE') === 'BLACKLISTED'
-                                        ? '限制服务'
-                                        : '已退出'
-                        }
-                    />
+            <Card size="small" className="staff-mobile">
+                <Space wrap size={6}>
+                    <strong>{record.name || '-'}</strong>
+                    {getStaffEmploymentTag(record) || <Tag color="green">正常</Tag>}
+                    {isAnonymousUserRecord(record) && <Tag color="volcano">匿名</Tag>}
+                </Space>
+                <div className="staff-meta">#{record.id} · {maskPhone(record.phone)}</div>
+                <button type="button" className="staff-wallet" onClick={() => openWallet(record)}>
+                    <span>可用余额<b>¥{Number(record.wallet?.availableBalance ?? 0).toFixed(2)}</b></span>
+                    <span>冻结余额<b>¥{Number(record.wallet?.frozenBalance ?? 0).toFixed(2)}</b></span>
+                    <strong>钱包 ›</strong>
+                </button>
+                <div className="staff-row"><span>活跃度考核</span>{renderAssessment(record)}</div>
+                <div className="staff-row"><span>允许提现</span>{renderWithdraw(record)}</div>
+                <div className="staff-row">
+                    <span>{rating?.name || '未设置评级'}</span>
+                    <span>{reviews?.reviewCount ? `${Number(reviews.averageScore).toFixed(1)} 分 · ${reviews.reviewCount} 条评价` : '暂无评价'}</span>
                 </div>
-
-                <Divider style={{ margin: '10px 0' }} />
-
-                <Row gutter={[8, 8]}>
-                    <Col span={12}>
-                        <div style={{ color: '#999', fontSize: 12 }}>可用余额</div>
-                        <div style={{ color: '#1677ff', fontWeight: 700 }}>¥{available.toFixed(1)}</div>
-                    </Col>
-                    <Col span={12}>
-                        <div style={{ color: '#999', fontSize: 12 }}>冻结余额</div>
-                        <div style={{ color: '#fa8c16', fontWeight: 700 }}>¥{frozen.toFixed(1)}</div>
-                    </Col>
-                    <Col span={12}>
-                        <div style={{ color: '#999', fontSize: 12 }}>服务者评级</div>
-                        <Tag color={record?.staffRating ? 'blue' : undefined}>{ratingName}</Tag>
-                    </Col>
-                    <Col span={12}>
-                        <div style={{ color: '#999', fontSize: 12 }}>综合评分</div>
-                        <div>{reviewCount ? `${reviewAvg.toFixed(1)} 分 / ${reviewCount} 条` : '暂无评价'}</div>
-                    </Col>
-                    <Col span={12}>
-                        <div style={{ color: '#999', fontSize: 12 }}>最后登录</div>
-                        <div>{formatDaysAgo(record?.lastLoginAt)}</div>
-                    </Col>
-                    <Col span={12}>
-                        <div style={{ color: '#999', fontSize: 12 }}>最后接单</div>
-                        <div>{formatDaysAgo(record?.lastAcceptOrderAt)}</div>
-                    </Col>
-                </Row>
-
-                <div style={{ marginTop: 10 }}>
-                    <div style={{ color: '#999', fontSize: 12, marginBottom: 4 }}>服务者规则分组</div>
-                    {tags.length ? (
-                        <Space size={4} wrap>
-                            {tags.map((item: string) => <Tag key={item}>{formatStaffRuleGroupName(item)}</Tag>)}
-                        </Space>
-                    ) : (
-                        <Tag>未设置</Tag>
-                    )}
-                </div>
-
-                <Divider style={{ margin: '10px 0' }} />
+                <Collapse ghost size="small" items={[{
+                    key: 'profile', label: '服务详情与历史评价',
+                    children: <>
+                        <Descriptions column={1} size="small">
+                            <Descriptions.Item label="角色">{record.Role?.name || '未分配'}</Descriptions.Item>
+                            <Descriptions.Item label="等级">{record.level ?? '-'}</Descriptions.Item>
+                            <Descriptions.Item label="微信绑定">{binding ? `已绑定 · openId ${String(binding.openId || '').slice(0, 8)}… · unionId ${binding.unionId ? String(binding.unionId).slice(0, 8) + '…' : '无'}` : '未绑定'}</Descriptions.Item>
+                            <Descriptions.Item label="押金阈值">¥{Number(record.matchedDepositAmount ?? record.depositLimit ?? 500)}</Descriptions.Item>
+                            {rating && <Descriptions.Item label="评级规则">{rating.scope === 'BOTH' ? '线上线下' : rating.scope === 'ONLINE' ? '线上' : '线下'} · 分红 {(rating.rate * 100).toFixed(0)}%</Descriptions.Item>}
+                            <Descriptions.Item label="规则分组">{tags.map(formatStaffRuleGroupName).join('、') || '未设置'}</Descriptions.Item>
+                            <Descriptions.Item label="最后登录">{timestamp(record.lastLoginAt)}</Descriptions.Item>
+                            <Descriptions.Item label="最后接单">{timestamp(record.lastAcceptOrderAt)}</Descriptions.Item>
+                        </Descriptions>
+                        {renderRecentReviews(record)}
+                    </>,
+                }]} />
                 {renderActionButtons(record, true)}
             </Card>
         );
@@ -1269,17 +1262,7 @@ export default function UsersPage() {
             key: 'activityAssessmentEnabled',
             search: false,
             width: 120,
-            render: (_: any, record: any) => (
-                <Switch
-                    checked={record?.activityAssessmentEnabled !== false}
-                    disabled={!access.canEditStaffUser || String(record?.staffEmploymentStatus || 'ACTIVE') !== 'ACTIVE'}
-                    onChange={async (enabled) => {
-                        await adminSetStaffActivityEnabled({ userId: Number(record.id), enabled });
-                        message.success(enabled ? '已开启活跃度考核，72小时后开始计算' : '已关闭活跃度考核');
-                        actionRef.current?.reload();
-                    }}
-                />
-            ),
+            render: (_: any, record: any) => renderAssessment(record),
         } : null,
         sceneConfig.showWorkMetrics ? {
             title: '综合评分',
@@ -1512,19 +1495,7 @@ export default function UsersPage() {
             width: 90,
             search: false,
             hideInTable: isRentalRiskScene,
-            render: (value: boolean, record: any) => (
-                <Switch
-                    checked={value}
-                    checkedChildren="开"
-                    unCheckedChildren="关"
-                    onChange={(checked) => {
-                        Modal.confirm({
-                            title: checked ? '确认开启提现权限？' : '确认关闭提现权限？',
-                            onOk: () => handleToggleWithdraw(record, checked),
-                        });
-                    }}
-                />
-            ),
+            render: (_: any, record: any) => renderWithdraw(record),
         },
         {
             title: sceneConfig.key === 'STAFF' ? '服务状态' : '账号状态',
@@ -1806,7 +1777,7 @@ export default function UsersPage() {
             <ProTable
                 columns={tableColumns}
                 scroll={isMobile && (sceneConfig.key === 'STAFF' || isRentalRiskScene) ? undefined : { x: 'max-content' }}
-                showHeader={!(isMobile && isRentalRiskScene)}
+                showHeader={!(isMobile && (isRentalRiskScene || sceneConfig.key === 'STAFF'))}
                 manualRequest={isRentalRiskScene}
                 request={async (params) => {
                     try {
@@ -1905,8 +1876,8 @@ export default function UsersPage() {
                 ]}
                 pagination={{
                     pageSize: isMobile && sceneConfig.key === 'STAFF' ? 10 : 20,
-                    simple: isMobile && isRentalRiskScene,
-                    showSizeChanger: isMobile && isRentalRiskScene ? false : undefined,
+                    simple: isMobile && (isRentalRiskScene || sceneConfig.key === 'STAFF'),
+                    showSizeChanger: isMobile && (isRentalRiskScene || sceneConfig.key === 'STAFF') ? false : undefined,
                 }}
                 options={isMobile && (sceneConfig.key === 'STAFF' || isRentalRiskScene) ? { density: false, fullScreen: false, reload: true, setting: false } : undefined}
                 actionRef={actionRef}
@@ -1985,14 +1956,18 @@ export default function UsersPage() {
                 }}
                 onOk={handleAssignRoleSubmit}
             />
-            <UserWalletDrawer
+            {walletUser && <UserWalletDrawer
                 visible={walletVisible}
                 user={walletUser}
+                onChanged={() => {
+                    actionRef.current?.reload();
+                    if (sceneConfig.key === 'STAFF' && access.canViewStaffWalletStats) loadWalletStats();
+                }}
                 onClose={() => {
                     setWalletVisible(false);
                     setWalletUser(null);
                 }}
-            />
+            />}
 
             <Modal
                 title={`服务者退出平台 - ${staffExitUser?.name || maskPhone(staffExitUser?.phone) || ''}`}
