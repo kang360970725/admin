@@ -231,7 +231,13 @@ async function financePost(path, body) {
   switch (path) {
     case 'sqb/pool':
       return {day,sourceDay:day,items:[{...row.receipt,remaining:3000,due:3000}],history:[],originals:[],
-        funds:[{lineKey:bill.key,ref:bill.refs[0],face:5000,remaining:5000,used:0,time,status:'billOnly'}]};
+        funds:[{lineKey:bill.key,ref:bill.refs[0],face:5000,remaining:5000,used:0,time,status:'billOnly'},
+          {lineKey:'line2',ref:'NET-102',face:10000,net:1800,remaining:1800,used:0,time,status:'changed',
+            trace:{payment:{key:'line2',ref:'NET-102',time,day,cents:10000},refunds:[{key:'return',ref:'R-102',day:'2027-01-01',time:'2027-01-01 00:00:00',cents:-8200}],returned:8200,net:1800,evidence:'交易编号一致'}}]};
+    case 'sqb/pool-group-preview':
+      assert.deepEqual(body.parts.map(p=>[p.lineKey,p.receiptId,p.cents]),[['line2','R1',1800],['line1','R1',1200]]);
+      return {total:3000,before:-1500,after:-1500,items:[{receiptId:'R1',serial:'TEST-101',used:3000,remaining:0}],
+        funds:[{ref:'NET-102',used:1800,remaining:0},{ref:'PAY-101',used:1200,remaining:3800}],warnings:['候选订单待核对']};
     case 'sqb/pool-preview':
       assert.deepEqual(body,{day,sourceDay:day,lineKey:'line1',sourceId:undefined,receiptId:'R1',cents:3000});
       return {token:'pool-test',basis:'按凭证核销',sourceLeft:2000,targetLeft:0,cents:3000,before:-1500,after:-1500};
@@ -389,6 +395,30 @@ async function checkPool() {
   assert(panel.textContent.includes('同日核销不改变净差额'));
   const confirm=all('button',panel).find(n=>n.textContent.includes('确认核销'));
   assert(manage ? confirm?.disabled : !confirm);
+  await click('返回资金列表',panel);
+  const tab=await wait(()=>all('[role="tab"]',panel).find(n=>n.textContent.includes('组合试算')),'group tab');
+  tab.click();
+  const multi=await wait(()=>panel.querySelector('.pool-multi'),'multi');
+  const choose=async(index,label)=>{
+    const node=all('.ant-select-selector',multi)[index];
+    Simulate.mouseDown(node,{button:0});
+    const opt=await wait(()=>all('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option').find(n=>n.textContent.includes(label)),label);
+    opt.click();
+    await wait(()=>node.textContent.includes(label),'selected '+label);
+  };
+  await choose(0,'NET-102');
+  assert(multi.textContent.includes('已退 ¥82.00'));
+  await choose(1,'TEST-101');
+  await choose(2,'NET-102');
+  await choose(3,'TEST-101');
+  assert(button('只读组合试算',multi).disabled);
+  await choose(2,'PAY-101');
+  await click('只读组合试算',multi);
+  await wait(()=>multi.textContent.includes('候选订单待核对'),'group preview');
+  assert(multi.textContent.includes('剩 ¥38.00'));
+  assert(!all('button',multi).some(n=>n.textContent.includes('确认核销')));
+  await click('再加一行',multi);
+  await wait(()=>!multi.textContent.includes('候选订单待核对'),'clear stale preview');
   panel.querySelector('.ant-drawer-close').click();
   await single(yesterday);
   assert(!calls.some(c=>['sqb/pool-confirm','sqb/pool-undo'].includes(c.path)));

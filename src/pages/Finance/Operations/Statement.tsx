@@ -29,6 +29,7 @@ import HourlyAudit from "./HourlyAudit";
 import MergePayment, { canMerge } from "./MergePayment";
 import "./operations.less";
 import Pool, { type Summary } from "./Pool";
+import { RefundInfo, type RefundTrace } from "./RefundInfo";
 import { money, today, useFinance } from "./shared";
 import "./statement.less";
 import TrialDetails, { type TrialResult } from "./TrialDetails";
@@ -51,6 +52,8 @@ type Order = {
   refs: string[];
 };
 export type Row = {
+  refundTrace?: RefundTrace;
+  refundEffect?: number;
   poolUsed?: number;
   poolStale?: boolean;
   balance?: {
@@ -157,6 +160,7 @@ const labels: Record<string, string> = {
 const remaining = (r: Row) =>
   (r.bill?.cents || 0) -
   (r.receipt?.cents || 0) -
+  (r.refundEffect || 0) -
   (r.bill ? 1 : -1) * (r.poolUsed || 0);
 const statusText = (r: Row) =>
   r.poolStale
@@ -165,6 +169,14 @@ const statusText = (r: Row) =>
     ? r.status === "grouped"
       ? "资金池已核销"
       : "部分核销"
+    : r.refundTrace?.block
+    ? "退款需复核"
+    : r.refundEffect
+    ? r.refundEffect < 0
+      ? "已关联原款"
+      : r.refundTrace?.net
+      ? "部分退款待分配"
+      : "全额退款"
     : labels[r.status];
 const problem = (r: Row) =>
   !["matched", "reviewed", "offset", "recovered", "grouped"].includes(r.status);
@@ -189,7 +201,10 @@ function download(rows: Row[], day: string) {
       "处理备注",
       "系统类型",
       "资金池已核销",
-      "差额（扣除资金池核销）",
+      "退款归因调整",
+      "原收款流水",
+      "关联退款流水",
+      "归因后差额",
       "候选记录",
       "收款渠道",
     ],
@@ -206,6 +221,9 @@ function download(rows: Row[], day: string) {
       r.decision?.reason,
       kindName(r.receipt),
       ((r.poolUsed || 0) / 100).toFixed(2),
+      (-(r.refundEffect || 0) / 100).toFixed(2),
+      r.refundTrace?.payment.ref,
+      r.refundTrace?.refunds.map((f) => f.ref).join(" / "),
       (remaining(r) / 100).toFixed(2),
       r.candidates
         ?.map(
@@ -337,6 +355,8 @@ export default function Statement() {
           r.receipt?.staff,
           ...(r.receipt?.refs || []),
           ...(r.bill?.refs || []),
+          r.refundTrace?.payment.ref,
+          ...(r.refundTrace?.refunds || []).map((f) => f.ref),
           ...(r.candidates || []).flatMap((c) => [
             kindName(c),
             c.serial,
@@ -998,6 +1018,12 @@ export default function Statement() {
                     </Tag>
                     {(r.bill || r.receipt)?.time.slice(11)}
                     <small>{ref(r)}</small>
+                    {!!r.refundEffect && r.refundEffect > 0 && (
+                      <small>
+                        已退 ¥{money(r.refundEffect)} · 净收 ¥
+                        {money(r.refundTrace!.net)}
+                      </small>
+                    )}
                     {!!r.poolUsed && <small>已核销 ¥{money(r.poolUsed)}</small>}
                     {r.exchangeSerial && (
                       <small>
@@ -1269,13 +1295,19 @@ export default function Statement() {
             )}
             {active.status !== "grouped" && !!data?.count && (
               <h3>
-                账单减系统　
+                {active.refundEffect || active.poolUsed
+                  ? "归因后待查差额"
+                  : "账单减系统"}
+                　
                 <Difference value={remaining(active)} />
               </h3>
             )}
             {active.status !== "grouped" || !group.length ? (
               <>
                 <h3>收钱吧　{amount(active.bill?.cents)}</h3>
+                {active.refundTrace && (
+                  <RefundInfo trace={active.refundTrace} />
+                )}
                 <p>
                   {active.bill?.time || "无对应账单"}
                   <br />
@@ -1395,6 +1427,20 @@ export default function Statement() {
                 跟进核查
               </Button>
             )}
+            {!!active.refundEffect &&
+              active.refundEffect > 0 &&
+              remaining(active) > 0 &&
+              !active.poolStale && (
+                <Button
+                  onClick={() => {
+                    setPoolQuery("");
+                    openPool(day);
+                    setActive(undefined);
+                  }}
+                >
+                  查看可用净收款
+                </Button>
+              )}
             {(active.poolStale || !!active.poolUsed) && (
               <Button
                 onClick={() => {
@@ -1431,6 +1477,7 @@ export default function Statement() {
               !!data?.count &&
               active.status !== "matched" &&
               active.status !== "amount" &&
+              !active.refundTrace &&
               active.bill && (
                 <>
                   {(!active.receipt || active.basis) && (

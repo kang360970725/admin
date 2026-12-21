@@ -16,10 +16,15 @@ import {
 import dayjs from "dayjs";
 import { useState } from "react";
 import { Difference } from "./Difference";
+import GroupPreview from "./GroupPreview";
+import { RefundInfo, type RefundTrace } from "./RefundInfo";
 import "./pool.less";
 import { money, today, useFinance } from "./shared";
 
 export type Summary = {
+  refundEffect?: number;
+  refunds?: RefundTrace[];
+  refundWarnings?: number;
   breakdown: { label: string; count: number; cents: number }[];
   raw: number;
   remaining: number;
@@ -48,6 +53,9 @@ type Item = {
   suggested?: string;
 };
 type Source = {
+  trace?: RefundTrace;
+  net?: number;
+  warnings?: string[];
   lineKey: string;
   ref: string;
   face: number;
@@ -80,7 +88,7 @@ type Event = {
   operator: number;
   voided?: { at: string; operator: number; note: string };
 };
-type Book = {
+export type Book = {
   day: string;
   sourceDay: string;
   items: Item[];
@@ -90,6 +98,7 @@ type Book = {
   summary: Summary;
 };
 type Preview = {
+  warnings?: string[];
   before: number;
   after: number;
   sourceBefore: number;
@@ -215,6 +224,10 @@ function Allocation({
           <Order canOpen={canOpen} id={f.sourceId} serial={f.serial} />
         )}
       </div>
+      {f.trace && <RefundInfo trace={f.trace} />}
+      {(preview?.warnings || f.warnings)?.map((w) => (
+        <Alert type="warning" key={w} message={w} />
+      ))}
       {(f.status === "ambiguous" || f.status === "offset") && (
         <Alert
           type="warning"
@@ -386,6 +399,7 @@ function PoolBook(
   });
   const [tab, setTab] = useState(props.historyQuery ? "history" : "funds"),
     [query, setQuery] = useState(props.historyQuery || ""),
+    [alertsOnly, alerts] = useState(false),
     [selected, pick] = useState<Source>(),
     [undo, revoke] = useState<Event>(),
     [note, setNote] = useState("");
@@ -398,9 +412,29 @@ function PoolBook(
     );
   const search = (...values: unknown[]) =>
     values.join(" ").toLowerCase().includes(query.trim().toLowerCase());
-  const list = (tab === "originals" ? data.originals : data.funds)
+  const sources = tab === "originals" ? data.originals : data.funds;
+  const needsReview = (f: Source) =>
+    !!(
+      f.stale ||
+      f.trace?.block ||
+      f.warnings?.some(
+        (w) => !w.startsWith("已有配对") && !w.startsWith("已分配 ")
+      )
+    );
+  const flagged = sources.filter(needsReview);
+  const list = (alertsOnly && flagged.length ? flagged : sources)
     .filter((f) =>
-      search(f.ref, f.serial, f.paired, f.time, price(f.face), f.face / 100)
+      search(
+        f.ref,
+        f.serial,
+        f.paired,
+        f.time,
+        price(f.face),
+        f.face / 100,
+        f.remaining / 100,
+        f.trace?.refunds.map((v) => v.ref),
+        f.warnings
+      )
     )
     .sort(
       (a, b) =>
@@ -463,154 +497,187 @@ function PoolBook(
         activeKey={tab}
         onChange={(v) => {
           setTab(v);
+          alerts(false);
           setQuery("");
         }}
         items={[
           { key: "funds", label: "收款流水" },
+          { key: "group", label: "组合试算" },
           { key: "originals", label: "存单 / 换单" },
           { key: "history", label: "核销记录" },
         ]}
       />
-      <Input.Search
-        allowClear
-        placeholder="搜流水号、订单号或金额"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
-      {tab === "history" ? (
-        <>
-          <p>显示与目标日或原收款日有关的核销及撤销记录。</p>
-          {!history.length && <Empty description="暂无核销记录" />}
-          {history.map((e) => (
-            <article key={e.id}>
-              <div className="pool-line">
-                <strong>
-                  {e.stale && "需复核 · "}
-                  {e.basis}　{price(e.cents)}
-                </strong>
-                {e.voided ? (
-                  "已撤销"
-                ) : manage ? (
-                  <Button type="link" onClick={() => revoke(e)}>
-                    撤销
-                  </Button>
-                ) : (
-                  "已核销"
-                )}
-              </div>
-              <div>
-                {e.sourceDay}　{e.ref}{" "}
-                <Order
-                  canOpen={canOpen}
-                  id={e.sourceId}
-                  serial={e.sourceSerial}
-                />
-              </div>
-              <div>
-                → {e.day}　
-                <Order canOpen={canOpen} id={e.orderId} serial={e.serial} />
-              </div>
-              <small>
-                #{e.operator} · {dayjs(e.at).format("YYYY-MM-DD HH:mm")}　
-                {e.note}
-              </small>
-              {e.voided && (
-                <small>
-                  撤销人 #{e.voided.operator} ·{" "}
-                  {dayjs(e.voided.at).format("YYYY-MM-DD HH:mm")}　
-                  {e.voided.note}
-                </small>
-              )}
-            </article>
-          ))}
-          <Modal
-            title="撤销这次核销？"
-            open={!!undo}
-            okText="确认撤销"
-            confirmLoading={busy}
-            okButtonProps={{ danger: true, disabled: !note.trim() }}
-            onOk={cancel}
-            onCancel={() => {
-              if (!busy) {
-                revoke(undefined);
-                setNote("");
-              }
-            }}
-          >
-            {undo && (
-              <p>
-                {undo.serial} · {price(undo.cents)}
-                　撤销后重新核对，不触发实际退款。
-              </p>
-            )}
-            <Input.TextArea
-              value={note}
-              placeholder="填写撤销原因"
-              maxLength={120}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </Modal>
-        </>
+      {tab === "group" ? (
+        <GroupPreview data={data} />
       ) : (
         <>
-          <p>
-            {tab === "originals"
-              ? "仅展示能追溯等额原流水的存单和待人工全额退款单。已退款、退款登记不完整或存在冲突的原单需要另行核查。"
-              : "按原收款日查看。试配仅提供线索，同一流水可分次核销给同一客户。储值消费不参与。"}
-          </p>
-          {!list.length && (
-            <Empty
-              description={
-                tab === "originals"
-                  ? "未找到可继承的原款，请核实原收款日和流水"
-                  : "未找到收款流水"
-              }
-            />
+          {tab !== "history" && !!flagged.length && (
+            <div className="pool-line" style={{ marginBottom: 12 }}>
+              <Checkbox
+                checked={alertsOnly}
+                onChange={(e) => alerts(e.target.checked)}
+              >
+                只看需复核的流水（{flagged.length}）
+              </Checkbox>
+              <small>同额争用、退款异常或已有占用</small>
+            </div>
           )}
-          {list.map((f) => (
-            <article key={f.lineKey}>
-              <div className="pool-line">
-                <strong>
-                  {price(f.face)}　{f.mode || f.time.slice(11)}
-                </strong>
-                <span>
-                  {f.stale
-                    ? "记录变化，需复核"
-                    : f.remaining
-                    ? "可用 " + price(f.remaining)
-                    : f.used === f.face
-                    ? "已分配"
-                    : "暂不可用"}
-                </span>
-              </div>
-              <div>{f.ref}</div>
-              <div className="pool-line">
-                <small>
-                  {f.sourceId ? (
+          <Input.Search
+            allowClear
+            placeholder="搜流水号、订单号或金额"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {tab === "history" ? (
+            <>
+              <p>显示与目标日或原收款日有关的核销及撤销记录。</p>
+              {!history.length && <Empty description="暂无核销记录" />}
+              {history.map((e) => (
+                <article key={e.id}>
+                  <div className="pool-line">
+                    <strong>
+                      {e.stale && "需复核 · "}
+                      {e.basis}　{price(e.cents)}
+                    </strong>
+                    {e.voided ? (
+                      "已撤销"
+                    ) : manage ? (
+                      <Button type="link" onClick={() => revoke(e)}>
+                        撤销
+                      </Button>
+                    ) : (
+                      "已核销"
+                    )}
+                  </div>
+                  <div>
+                    {e.sourceDay}　{e.ref}{" "}
                     <Order
                       canOpen={canOpen}
-                      id={f.sourceId}
-                      serial={f.serial}
+                      id={e.sourceId}
+                      serial={e.sourceSerial}
                     />
-                  ) : f.paired ? (
-                    (f.status === "ambiguous"
-                      ? "同额待核 "
-                      : f.status === "offset"
-                      ? "时间试配 "
-                      : "关联 ") + f.paired
-                  ) : (
-                    ""
+                  </div>
+                  <div>
+                    → {e.day}　
+                    <Order canOpen={canOpen} id={e.orderId} serial={e.serial} />
+                  </div>
+                  <small>
+                    #{e.operator} · {dayjs(e.at).format("YYYY-MM-DD HH:mm")}　
+                    {e.note}
+                  </small>
+                  {e.voided && (
+                    <small>
+                      撤销人 #{e.voided.operator} ·{" "}
+                      {dayjs(e.voided.at).format("YYYY-MM-DD HH:mm")}　
+                      {e.voided.note}
+                    </small>
                   )}
-                  　已用 {price(f.used)}
-                </small>
-                {!!f.remaining && (
-                  <Button onClick={() => pick(f)}>
-                    {!manage ? "试算" : f.sourceId ? "选择新单" : "选择订单"}
-                  </Button>
+                </article>
+              ))}
+              <Modal
+                title="撤销这次核销？"
+                open={!!undo}
+                okText="确认撤销"
+                confirmLoading={busy}
+                okButtonProps={{ danger: true, disabled: !note.trim() }}
+                onOk={cancel}
+                onCancel={() => {
+                  if (!busy) {
+                    revoke(undefined);
+                    setNote("");
+                  }
+                }}
+              >
+                {undo && (
+                  <p>
+                    {undo.serial} · {price(undo.cents)}
+                    　撤销后重新核对，不触发实际退款。
+                  </p>
                 )}
-              </div>
-            </article>
-          ))}
+                <Input.TextArea
+                  value={note}
+                  placeholder="填写撤销原因"
+                  maxLength={120}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </Modal>
+            </>
+          ) : (
+            <>
+              <p>
+                {tab === "originals"
+                  ? "仅展示能追溯等额原流水的存单和待人工全额退款单。已退款、退款登记不完整或存在冲突的原单需要另行核查。"
+                  : "按原收款日查看。试配仅提供线索，同一流水可分次核销给同一客户。储值消费不参与。"}
+              </p>
+              {!list.length && (
+                <Empty
+                  description={
+                    tab === "originals"
+                      ? "未找到可继承的原款，请核实原收款日和流水"
+                      : "未找到收款流水"
+                  }
+                />
+              )}
+              {list.map((f) => (
+                <article key={f.lineKey}>
+                  <div className="pool-line">
+                    <strong>
+                      {price(f.face)}　{f.mode || f.time.slice(11)}
+                    </strong>
+                    <span>
+                      {f.stale
+                        ? "记录变化，需复核"
+                        : f.remaining
+                        ? "可用 " + price(f.remaining)
+                        : f.trace && !f.trace.block && !f.trace.net
+                        ? "已退清"
+                        : f.used === (f.net ?? f.face)
+                        ? "已分配"
+                        : "暂不可用"}
+                    </span>
+                  </div>
+                  <div>{f.ref}</div>
+                  {f.trace && <RefundInfo trace={f.trace} />}
+                  {f.warnings
+                    ?.filter(
+                      (w) => w !== f.trace?.block && !w.startsWith("已有配对")
+                    )
+                    .map((w) => (
+                      <Alert type="warning" key={w} message={w} />
+                    ))}
+                  <div className="pool-line">
+                    <small>
+                      {f.sourceId ? (
+                        <Order
+                          canOpen={canOpen}
+                          id={f.sourceId}
+                          serial={f.serial}
+                        />
+                      ) : f.paired ? (
+                        (f.status === "ambiguous"
+                          ? "同额待核 "
+                          : f.status === "offset"
+                          ? "时间试配 "
+                          : "关联 ") + f.paired
+                      ) : (
+                        ""
+                      )}
+                      　已用 {price(f.used)}
+                    </small>
+                    {!!f.remaining && (
+                      <Button onClick={() => pick(f)}>
+                        {!manage
+                          ? "试算"
+                          : f.sourceId
+                          ? "选择新单"
+                          : "选择订单"}
+                      </Button>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </>
+          )}
         </>
       )}
     </>
@@ -651,6 +718,24 @@ export function DailyPool({
           </div>
         )}
       </div>
+      {!!s.refundWarnings && (
+        <Alert
+          type="warning"
+          message={s.refundWarnings + " 组退款需复核，相关原款暂停分配"}
+        />
+      )}
+      {!!s.refunds?.length && (
+        <details>
+          <summary>
+            退款去向 · {s.refunds.length} 组　当日差额调整{" "}
+            <Difference value={-(s.refundEffect || 0)} />
+          </summary>
+          <small>退款归回原收款日。同日退款不改变日差，原始账单保留。</small>
+          {s.refunds.map((t) => (
+            <RefundInfo key={t.payment.key} trace={t} />
+          ))}
+        </details>
+      )}
       {!!(s.trialCount || s.contestedCount) && (
         <small>
           另有时间试配 {s.trialCount} 笔 {price(s.trial)}，同额争用{" "}

@@ -17,6 +17,7 @@ import { useEffect, useState } from "react";
 import CustomerBalance from "./CustomerBalance";
 import { Difference } from "./Difference";
 import DuplicateVoid from "./DuplicateVoid";
+import { RefundInfo } from "./RefundInfo";
 import { money, today, useFinance } from "./shared";
 import type { Row } from "./Statement";
 
@@ -45,6 +46,7 @@ type Item = {
 const amount = (r: Row) =>
   (r.bill?.cents || 0) -
   (r.receipt?.cents || 0) -
+  (r.refundEffect || 0) -
   (r.bill ? 1 : -1) * (r.poolUsed || 0);
 const latest = (i: Item) => i.steps[i.steps.length - 1];
 const state = (i: Item) =>
@@ -64,6 +66,10 @@ const reason = (r: Row) =>
     ? "资金池核销需复核"
     : r.poolUsed
     ? "部分核销，余款待查"
+    : r.refundTrace?.block
+    ? "退款需复核"
+    : r.refundEffect
+    ? "退款后余款待分配"
     : r.status === "ambiguous"
     ? "多笔同额争用"
     : r.status === "amount"
@@ -83,6 +89,7 @@ const unclaimed = (i: Item) =>
   !i.closed &&
   !i.stale &&
   !i.row.decision &&
+  !i.row.refundTrace &&
   !i.row.receipt &&
   (i.row.bill?.cents || 0) > 0;
 const claims = [
@@ -480,7 +487,14 @@ export default function FollowUp({
         >
           {active && r && (
             <div className="sqb-detail">
+              {r.refundTrace && (
+                <>
+                  <RefundInfo trace={r.refundTrace} />
+                  <p>请在收款资金池按净额核实，勿重复认领原款。</p>
+                </>
+              )}
               {manage &&
+                !r.refundTrace &&
                 !active.stale &&
                 r.bill &&
                 r.bill.cents > 0 &&
@@ -730,8 +744,12 @@ export default function FollowUp({
                             ([a]) =>
                               (a === "investigate" &&
                                 latest(active)?.action !== "reported") ||
-                              (a === "reported" && canReport) ||
-                              (a === "verified" && active.evidence)
+                              (!r.refundTrace &&
+                                a === "reported" &&
+                                canReport) ||
+                              (!r.refundTrace &&
+                                a === "verified" &&
+                                active.evidence)
                           )
                           .map(([value, label]) => ({ value, label }))}
                       />

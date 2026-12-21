@@ -745,6 +745,7 @@ export default function Analysis(props: Props) {
   } = useFinance<Result>("sqb/analysis", { day: props.day });
   const [focus, show] = useState<string>();
   const adjusted = !!(
+    props.pool?.refundEffect ||
     props.pool?.poolEffect ||
     props.pool?.inherited ||
     props.explained ||
@@ -761,6 +762,7 @@ export default function Analysis(props: Props) {
             value={
               raw -
               (props.pool?.poolEffect || 0) -
+              (props.pool?.refundEffect || 0) -
               props.explained +
               (props.exchangeAdjustment || 0) +
               (props.duplicateAdjustment || 0)
@@ -805,7 +807,7 @@ export default function Analysis(props: Props) {
         <header>
           <div>
             <small>
-              {props.day} · {adjusted ? "核验后剩余差额" : "当日核对结果"}
+              {props.day} · {adjusted ? "归因后待查差额" : "当日核对结果"}
             </small>
             <h2>
               {remaining ? (
@@ -844,6 +846,11 @@ export default function Analysis(props: Props) {
               {!!props.explained && (
                 <span>
                   跨日核验调整 <Difference value={-props.explained} />
+                </span>
+              )}
+              {!!props.pool?.refundEffect && (
+                <span>
+                  跨日退款归因 <Difference value={-props.pool.refundEffect} />
                 </span>
               )}
               {!!props.pool?.inherited && (
