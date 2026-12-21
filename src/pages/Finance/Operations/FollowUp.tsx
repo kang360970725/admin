@@ -130,12 +130,15 @@ export default function FollowUp({
     data,
     placeholder,
     refresh: reload,
-  } = useFinance<{ items: Item[]; archive: Item[]; canCorrect?: boolean }>(
-    "sqb/backlog",
-    { day }
-  );
+  } = useFinance<{
+    statementDays?: string[];
+    items: Item[];
+    archive: Item[];
+    canCorrect?: boolean;
+  }>("sqb/backlog", { day });
   const [q, search] = useState(""),
     [filter, choose] = useState("全部"),
+    [focusDay, selectDay] = useState(""),
     [page, paginate] = useState(1),
     [active, open] = useState<Item>(),
     [claim, setClaim] = useState<string>(),
@@ -180,6 +183,36 @@ export default function FollowUp({
   const items = data.items;
   const unknown = items.filter(unclaimed);
   const held = data.archive.filter((i) => latest(i)?.action === "balance_note");
+  const dates = new Map<
+    string,
+    { count: number; net: number; changed: number; fresh: number }
+  >();
+  for (const item of items) {
+    const summary = dates.get(item.day) || {
+      count: 0,
+      net: 0,
+      changed: 0,
+      fresh: 0,
+    };
+    summary.count++;
+    if (item.stale) summary.changed++;
+    else summary.net += amount(item.row);
+    if (!item.steps.length) summary.fresh++;
+    dates.set(item.day, summary);
+  }
+  const days = [...dates.entries()].sort(
+    (a, b) =>
+      Math.abs(b[1].net) - Math.abs(a[1].net) || a[0].localeCompare(b[0])
+  );
+  const selectHistory = (d: string) => {
+    selectDay(d);
+    choose("全部");
+    search("");
+    paginate(1);
+  };
+  const previous = dayjs(focusDay || day)
+    .subtract(1, "day")
+    .format("YYYY-MM-DD");
   const list = (
     filter === "客服余额备注"
       ? held
@@ -188,9 +221,11 @@ export default function FollowUp({
       : items
   ).filter((i) => {
     const r = i.row;
+    if (focusDay && i.day !== focusDay) return false;
     return (
       (filter === "全部" ||
         filter === "客服余额备注" ||
+        (filter === "未跟进" && !i.steps.length) ||
         filter === state(i) ||
         (filter === "收款待认领" && unclaimed(i)) ||
         (filter === "系统金额较高" && amount(r) < 0) ||
@@ -351,12 +386,75 @@ export default function FollowUp({
         )}
       </summary>
       <section>
+        {days.length > 0 && (
+          <div className="audit-history">
+            <div className="pool-line">
+              <strong>按日排查 · {days.length} 天有未核实记录</strong>
+              <Select
+                aria-label="按交易日筛选待办"
+                showSearch
+                optionFilterProp="label"
+                value={focusDay}
+                onChange={selectHistory}
+                options={[
+                  { value: "", label: "所有日期" },
+                  ...days.map(([value, d]) => ({
+                    value,
+                    label:
+                      value +
+                      " · " +
+                      d.count +
+                      " 条 · " +
+                      (d.net > 0 ? "+" : d.net < 0 ? "−" : "") +
+                      "¥" +
+                      money(Math.abs(d.net)),
+                  })),
+                ]}
+              />
+            </div>
+            {!focusDay && (
+              <div className="audit-days">
+                {days.slice(0, 3).map(([d, v]) => (
+                  <button key={d} onClick={() => selectHistory(d)}>
+                    <span>{d}</span>
+                    <Difference value={v.net} />
+                    <small>
+                      {v.count} 条待核 · {v.fresh} 条未跟进
+                    </small>
+                  </button>
+                ))}
+              </div>
+            )}
+            {focusDay && (
+              <div className="pool-line">
+                <span>
+                  待办净额 <Difference value={dates.get(focusDay)?.net || 0} />{" "}
+                  · {dates.get(focusDay)?.changed || 0} 条记录变化
+                </span>
+                <a href={"/finance/sqb?day=" + focusDay}>打开当日核查清单 ↗</a>
+                <Button size="small" onClick={() => selectHistory("")}>
+                  所有日期
+                </Button>
+              </div>
+            )}
+            <small>
+              按待办净额绝对值排序，已变化的旧记录不计入金额。日差请以当日清单为准，金额为零也要逐笔核实。
+            </small>
+            {data.statementDays && !data.statementDays.includes(previous) && (
+              <small>
+                前一日 {previous} 缺少收钱吧明细。
+                <a href={"/finance/sqb?day=" + previous}>查看缺账日期 ↗</a>
+              </small>
+            )}
+          </div>
+        )}
         <header>
-          <h2>所有日期的待办</h2>
+          <h2>{focusDay || "所有日期"}的待办</h2>
           {!!unknown.length && (
             <Button
               size="small"
               onClick={() => {
+                selectDay("");
                 choose("收款待认领");
                 search("");
                 paginate(1);
@@ -369,6 +467,7 @@ export default function FollowUp({
             <Button
               size="small"
               onClick={() => {
+                selectDay("");
                 choose("客服余额备注");
                 search("");
                 paginate(1);
@@ -390,6 +489,7 @@ export default function FollowUp({
             value={filter}
             options={[
               "全部",
+              "未跟进",
               "系统金额较高",
               "流水多出",
               "收款待认领",
@@ -427,7 +527,7 @@ export default function FollowUp({
                   ? "已留存，未充值"
                   : state(i)}
               </Tag>
-              {i.day}
+              <a href={"/finance/sqb?day=" + i.day}>{i.day} ↗</a>
               <small>
                 {i.row.balance
                   ? actionNames[latest(i)?.action || ""]

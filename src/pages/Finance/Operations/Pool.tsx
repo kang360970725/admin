@@ -74,6 +74,9 @@ type Source = {
   eligible?: string[];
 };
 type Event = {
+  groupId?: string;
+  groupTotal?: number;
+  groupSize?: number;
   stale: boolean;
   id: string;
   sourceId?: number;
@@ -94,6 +97,7 @@ export type Book = {
   day: string;
   sourceDay: string;
   items: Item[];
+  groupItems?: Item[];
   funds: Source[];
   originals: Source[];
   history: Event[];
@@ -465,6 +469,7 @@ function PoolBook(
       await financePost("sqb/pool-undo", {
         day: undo.day,
         id: undo.id,
+        groupId: undo.groupId,
         note,
         confirmed: true,
       });
@@ -495,6 +500,7 @@ function PoolBook(
       <Tabs
         activeKey={tab}
         onChange={(v) => {
+          if (busy) return;
           setTab(v);
           choose(0);
           setQuery("");
@@ -507,7 +513,17 @@ function PoolBook(
         ]}
       />
       {tab === "group" ? (
-        <GroupPreview data={data} manage={manage} seed={props.seed} />
+        <GroupPreview
+          data={data}
+          manage={manage}
+          seed={props.seed}
+          writing={lock}
+          onPosted={() => {
+            setTab("history");
+            setQuery("");
+            reload();
+          }}
+        />
       ) : (
         <>
           {tab !== "history" && (
@@ -538,13 +554,14 @@ function PoolBook(
                   <div className="pool-line">
                     <strong>
                       {e.stale && "需复核 · "}
+                      {e.groupId && "整组 " + e.groupId.slice(0, 8) + " · "}
                       {e.basis}　{price(e.cents)}
                     </strong>
                     {e.voided ? (
                       "已撤销"
                     ) : manage ? (
                       <Button type="link" onClick={() => revoke(e)}>
-                        撤销
+                        {e.groupId ? "整组撤销" : "撤销"}
                       </Button>
                     ) : (
                       "已核销"
@@ -576,7 +593,7 @@ function PoolBook(
                 </article>
               ))}
               <Modal
-                title="撤销这次核销？"
+                title={undo?.groupId ? "撤销整组核销？" : "撤销这次核销？"}
                 open={!!undo}
                 okText="确认撤销"
                 confirmLoading={busy}
@@ -591,7 +608,24 @@ function PoolBook(
               >
                 {undo && (
                   <p>
-                    {undo.serial} · {price(undo.cents)}
+                    {undo.groupId ? (
+                      <>
+                        {undo.groupSize} 条分配 · 共 {price(undo.groupTotal!)}
+                        ，全部恢复为待核查。
+                        {data.history
+                          .filter((e) => e.groupId === undo.groupId)
+                          .map((e) => (
+                            <span key={e.id} style={{ display: "block" }}>
+                              尾号 {e.ref.slice(-6)} → {e.serial}{" "}
+                              {price(e.cents)}
+                            </span>
+                          ))}
+                      </>
+                    ) : (
+                      <>
+                        {undo.serial} · {price(undo.cents)}
+                      </>
+                    )}
                     　撤销后重新核对，不触发实际退款。
                   </p>
                 )}
@@ -634,6 +668,8 @@ function PoolBook(
                         ? "已退清"
                         : f.used === (f.net ?? f.face)
                         ? "已分配"
+                        : priority(f) === 2
+                        ? "暂停分配"
                         : "暂不可用"}
                     </span>
                   </div>

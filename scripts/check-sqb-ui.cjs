@@ -65,6 +65,7 @@ let balanceState = 'open';
 const exchangeId = 'c'.repeat(64);
 const auditDay=shanghai.subtract(10,'day').format('YYYY-MM-DD');
 const splitDay=shanghai.subtract(12,'day').format('YYYY-MM-DD');
+const comboDay=shanghai.subtract(13,'day').format('YYYY-MM-DD');
 let staleSeed=false;
 let manage = true;
 let missingHistory = false;
@@ -116,6 +117,26 @@ async function financePost(path, body) {
   }));
   const row = orders[0];
   const bill = { key: 'line1', time, refs: ['PAY-101'], cents: 5000, fee: 0 };
+  if(day===comboDay){
+    const flows=[{lineKey:'pay',time,ref:'MAN-156',cents:15600}];
+    const targets=[6800,8800].map((cents,i)=>({receiptId:'SUPPLEMENT:'+i,serial:'DEMO-'+i,time,cents,kind:'SUPPLEMENT'}));
+    const split={day,flows,targets,cents:15600,serial:'DEMO-0、DEMO-1'};
+    if(path==='sqb/list')return {day,count:1,gross:15600,refund:0,rows:targets.map(t=>({status:'systemOnly',receipt:{...t,id:t.receiptId,refs:[]}})),pool:{remaining:0,allocated:0,breakdown:[],poolEffect:0}};
+    if(path==='sqb/backlog')return {items:[],archive:[]};
+    if(path==='sqb/analysis')return {day,negative:-15600,positive:15600,plan:[],cards:[],checklist:[{split,
+      title:'多单补收可能合付',priority:1,difference:0,flows,orders:[],events:[],reason:['凭证待核'],next:'核实',cases:[{caseId:'DEMO',key:'pay'}]}]};
+    if(path==='sqb/pool')return {day,sourceDay:day,items:targets.map(t=>({...t,id:t.receiptId,due:t.cents,remaining:t.cents})),history:[],originals:[],funds:flows.map(f=>({...f,face:f.cents,used:0,remaining:f.cents,status:'billOnly'}))};
+    if(path==='sqb/pool-group-preview'){
+      assert.deepEqual(body.parts.map(p=>[p.lineKey,p.receiptId,p.cents]),[['pay','SUPPLEMENT:0',6800],['pay','SUPPLEMENT:1',8800]]);
+      return {token:'proof',verifyOwner:true,total:15600,before:0,after:0,items:targets.map(t=>({...t,used:t.cents,remaining:0})),funds:[{ref:'MAN-156',used:15600,remaining:0}]};
+    }
+    if(path==='sqb/pool-group-confirm'){
+      assert(manage&&body.confirmed&&body.verifiedPayer&&body.note==='凭证齐全');
+      assert.equal(body.token,'proof');assert.deepEqual(body.references,['MAN-156']);
+      return {success:true};
+    }
+    throw Error('unexpected '+path);
+  }
   if(day===splitDay){
     const t={...row.receipt,id:'ORDER:1',cents:21800,due:21800,remaining:21800};
     const flows=[{lineKey:'part-a',cents:1800,time,ref:'one'},{lineKey:'part-b',cents:20000,time,ref:'two'}];
@@ -439,6 +460,29 @@ async function checkSplit(){
  assert(calls.slice(start).every(c=>['sqb/list','sqb/analysis','sqb/pool','sqb/backlog','sqb/pool-group-preview'].includes(c.path)));
  staleSeed=false;
  panel.querySelector('.ant-drawer-close').click();await single(splitDay);
+ await switchDay(comboDay);
+ await wait(()=>document.querySelector('.audit-shortcut')?.textContent.includes('156.00'),'provisional amount');
+ await click('带入组合试算');
+ const group=await dialog('收款资金池');
+ await wait(()=>group.textContent.includes('试算合计 ¥156.00'),'combo preview');
+ const writes=()=>calls.slice(start).filter(x=>x.path==='sqb/pool-group-confirm').length;
+ assert.equal(writes(),0);
+ if(manage){
+   const author=await wait(()=>group.querySelector('.pool-authorize'),'confirm gate');
+   const submit=author.querySelector('button');
+   assert(submit.disabled);
+   Simulate.change(author.querySelector('textarea'),{target:{value:'凭证齐全'}});
+   const boxes=all('input[type=checkbox]',author);
+   assert.equal(boxes.length,2);boxes[1].click();
+   assert(submit.disabled);
+   boxes[0].click();
+   await wait(()=>!submit.disabled,'approval after evidence');
+   submit.click();
+   await wait(()=>writes()===1&&group.textContent.includes('暂无核销记录'),'group posted');
+ } else {
+   assert(!group.querySelector('.pool-authorize'));assert.equal(writes(),0);
+ }
+ group.querySelector('.ant-drawer-close').click();await single(comboDay);
  await switchDay(yesterday);
 }
 async function checkPool() {
@@ -765,6 +809,10 @@ async function main() {
   Simulate.change(document.querySelector('#select-day'),{target:{value:auditDay}});
   await single(auditDay);
   await wait(()=>document.querySelector('details.audit-item'),'task list');
+  const oldest=await wait(()=>all('.audit-days button').find(n=>n.textContent.includes(historyDay)),'history queue');
+  oldest.click();
+  await wait(()=>document.querySelector('.audit-history a')?.getAttribute('href')==='/finance/sqb?day='+historyDay,'focus history');
+  await click('所有日期',document.querySelector('.audit-history'));
   document.querySelector('details.audit-item summary').click();
   assert(document.body.textContent.includes('付款人待查'));
   await click('跟进·流水123456');
@@ -827,7 +875,7 @@ async function main() {
   assert(calls.slice(beforeLedger).every(x=>x.path==='stored-value/list'));
   assert.deepEqual(duplicateKeys, []);
   console.log(
-    'SQB status filters, split previews, stale suggestions, tiered notices, summary, follow-up, details, modal dismissal, merge, exchange, both duplicate correction choices, customer balance and reusing a trial passed.',
+    'SQB history filters, combination approval and permissions, status filters, split previews, stale suggestions, tiered notices, summary, follow-up, details, modal dismissal, merge, exchange, both duplicate correction choices, customer balance and reusing a trial passed.',
   );
 }
 main()

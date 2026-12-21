@@ -165,7 +165,11 @@ export default function Checklist({
     );
   const exact = tasks
     .filter((t) => !t.difference)
-    .sort((a, b) => Number(!!b.split) - Number(!!a.split));
+    .sort(
+      (a, b) =>
+        Number(!!b.split?.targets) - Number(!!a.split?.targets) ||
+        Number(!!b.split) - Number(!!a.split)
+    );
   const { risk, ok } = sortRecords(rows, tasks, riskIds);
   const [q, search] = useState(""),
     [filter, choose] = useState("全部"),
@@ -212,6 +216,8 @@ export default function Checklist({
   const negative = gaps.reduce((n, t) => n + Math.min(0, t.difference), 0);
   const lead = gaps[0];
   const suggested = exact.flatMap((t) => (t.split ? [t.split] : []));
+  const bundles = suggested.filter((s) => s.targets);
+  const mergedAmount = bundles.reduce((sum, s) => sum + s.cents, 0);
   const trials = ok.filter((r) => r.status === "offset").length;
   const select = (g: Group) => {
     setGroup(g);
@@ -236,6 +242,12 @@ export default function Checklist({
           </button>
         ))}
       </div>
+      {group === "gap" && lead && (
+        <small>
+          优先核查这 {gaps.length}{" "}
+          组。未确认的等额组合另列，不能作为已收款凭证。
+        </small>
+      )}
       {group === "gap" && lead && (
         <div className="audit-guide">
           {positive + negative === remaining ? (
@@ -265,7 +277,22 @@ export default function Checklist({
           </div>
         </div>
       )}
-      {group === "gap" && suggested.length === 1 && (
+      {(group === "gap" || group === "check") && bundles.length > 0 && (
+        <div className="audit-shortcut">
+          <div>
+            <b>
+              可能合付 · {bundles.length} 组，共 ¥{money(mergedAmount)}
+            </b>
+            <small>
+              已单列到「金额吻合」，逐组核实前仍在待办，不改变日差。
+            </small>
+          </div>
+          {group === "gap" && (
+            <Button onClick={() => select("check")}>逐组核查</Button>
+          )}
+        </div>
+      )}
+      {group === "gap" && suggested.length === 1 && !bundles.length && (
         <div className="audit-shortcut">
           <div>
             <b>疑似分笔付款</b>　{suggested[0].serial}
@@ -277,7 +304,7 @@ export default function Checklist({
           <Button onClick={() => openPool(suggested[0])}>带入组合试算</Button>
         </div>
       )}
-      {group === "gap" && suggested.length > 1 && (
+      {group === "gap" && suggested.length > 1 && !bundles.length && (
         <Button type="link" onClick={() => select("check")}>
           查看 {suggested.length} 组分笔试算方案
         </Button>
@@ -393,15 +420,23 @@ export default function Checklist({
                   <Tag color="blue">已跟进</Tag>
                 )}
                 <small>
-                  {t.orders
-                    .filter((o) => o.role === "本组")
-                    .map((o) => o.staff + " · " + o.serial)
-                    .join("　") ||
-                    t.flows[0]?.time + " · 尾号 " + t.flows[0]?.ref?.slice(-6)}
+                  {t.split?.targets
+                    ? t.split.serial +
+                      " · 流水尾号 " +
+                      t.split.flows[0].ref.slice(-6)
+                    : t.orders
+                        .filter((o) => o.role === "本组")
+                        .map((o) => o.staff + " · " + o.serial)
+                        .join("　") ||
+                      t.flows[0]?.time +
+                        " · 尾号 " +
+                        t.flows[0]?.ref?.slice(-6)}
                 </small>
                 {t.split && (
                   <small>
-                    {t.split.flows.map((f) => "¥" + money(f.cents)).join(" + ")}{" "}
+                    {(t.split.targets || t.split.flows)
+                      .map((f) => "¥" + money(f.cents))
+                      .join(" + ")}{" "}
                     = ¥{money(t.split.cents)}
                   </small>
                 )}

@@ -273,3 +273,57 @@
   display: inline-block;
   white-space: nowrap;
 }
+.audit-history {
+  background: rgba(125, 92, 205, 0.06);
+  padding: 12px;
+  margin-block: 12px;
+  border-radius: 12px;
+  .ant-select {
+    width: 268px;
+    max-width: 100%;
+  }
+  small {
+    display: block;
+    line-height: 1.6;
+    color: var(--bc-muted, #645e76);
+  }
+  .audit-days {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+    gap: 8px;
+    margin-block: 10px;
+  }
+  .audit-days button {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    cursor: pointer;
+    gap: 4px 8px;
+    padding: 10px;
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 1px solid var(--bc-line, #dedaef);
+    border-radius: 9px;
+    &:hover,
+    &:focus-visible {
+      border-color: var(--bc-accent, #7750c3);
+    }
+    small {
+      flex: 1 0 100%;
+      text-align: left;
+    }
+  }
+}
+@media (max-width: 560px) {
+  .audit-history .ant-select {
+    width: 100%;
+  }
+  .audit-sheet .audit-item > summary {
+    flex-wrap: wrap;
+  }
+  .audit-sheet .audit-item > summary .ant-btn {
+    margin-left: auto;
+  }
+}
