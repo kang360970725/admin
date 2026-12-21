@@ -87,7 +87,9 @@ async function financePost(path, body) {
   if(path==='sqb/month-preview'){
     assert.deepEqual(Object.keys(body),['month']);
     return {mode:'preview',month:body.month,covered:1,short:-38800,extra:0,net:10000,system:48800,fetched:1,days:[
-      {day:body.month+'-01',source:'preview',net:10000,gross:10000,refund:0,count:1,system:48800,systemCount:2,difference:-38800,pairs:[],tasks:[{title:'查前一晚付款',difference:-38800,reason:['跨日同额线索'],next:'核实付款人',orders:[{role:'本组',serial:'MONTH-TEST',id:10,cents:38800,time:'2026-12-14 00:04:00'}],flows:[]}]},
+      {day:body.month+'-01',source:'preview',net:10000,gross:10000,refund:0,count:1,system:48800,systemCount:2,difference:-38800,pairs:[
+        {serial:'PAIR-TEST',id:11,ref:'001234567890123456789',time:body.month+'-01 10:01:02',at:body.month+'-01 10:00:02',cents:10000,billCents:10000,status:'ambiguous',basis:'payment'}
+      ],tasks:[{title:'查前一晚付款',difference:-38800,reason:['跨日同额线索'],next:'核实付款人',orders:[{role:'本组',serial:'MONTH-TEST',id:10,cents:38800,time:'2026-12-14 00:04:00'}],flows:[]}]},
       {day:body.month+'-02',source:'missing',net:null,system:1234,difference:null,pairs:[],tasks:[]}]};
   }
   const day = body.day;
@@ -792,6 +794,13 @@ async function main() {
   assert(monthPanel.textContent.includes('缺明细'));
   monthPanel.querySelector('.month-day').click();
   await wait(()=>monthPanel.textContent.includes('跨日同额线索'),'prior evening');
+  const pairs=monthPanel.querySelector('.month-drill details');
+  assert(pairs && pairs.querySelector('summary').textContent.includes('逐笔对应'));
+  pairs.querySelector('summary').click();
+  assert(pairs.open && pairs.textContent.includes('PAIR-TEST'));
+  assert(pairs.textContent.includes('001234567890123456789'));
+  assert(pairs.textContent.includes('同额多候选'));
+  assert(!monthPanel.querySelector('a[href="/orders/11"]'));
   assert(!monthPanel.querySelector('a[href="/orders/10"]'));
   assert(!button('确认核销',monthPanel));
   await click('返回逐日清单',monthPanel);

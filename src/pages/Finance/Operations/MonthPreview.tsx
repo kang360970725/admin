@@ -70,7 +70,9 @@ function DayDetails({ d, canOpen }: { d: Day; canOpen: boolean }) {
         {t.orders.map((o, n) => (
           <div key={n}>
             <span>
-              {o.role} · <OrderLink {...o} canOpen={canOpen} /> · {o.channel}{" "}
+              {o.role} ·{" "}
+              <OrderLink id={o.id} serial={o.serial} canOpen={canOpen} /> ·{" "}
+              {o.channel}{" "}
               {o.project} {o.staff} · {o.time.slice(5)}
             </span>
             <b>¥{money(o.cents)}</b>
@@ -127,7 +129,11 @@ function DayDetails({ d, canOpen }: { d: Day; canOpen: boolean }) {
               {d.pairs.map((p, i) => (
                 <article key={i}>
                   <header>
-                    <OrderLink {...p} canOpen={canOpen} />
+                    <OrderLink
+                      id={p.id}
+                      serial={p.serial}
+                      canOpen={canOpen}
+                    />
                     <strong>
                       {p.status === "amount"
                         ? "金额不符"
