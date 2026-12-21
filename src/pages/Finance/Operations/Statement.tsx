@@ -41,6 +41,8 @@ type Line = {
   fee: number | null;
 };
 type Order = {
+  orderStatus?: string;
+  refundStatus?: string;
   channelLabel?: string;
   kind?: string;
   orderId?: number;
@@ -333,6 +335,7 @@ export default function Statement() {
     setJump(false);
   }, [data, day, jump]);
   const [poolQuery, setPoolQuery] = useState("");
+  const [seed, setSeed] = useState<import("./GroupPreview").SplitSeed>();
   const [poolDay, openPool] = useState<string>();
   const [revision, bump] = useState(0);
   const refresh = () => {
@@ -717,12 +720,15 @@ export default function Statement() {
         </Space>
       </header>
       {manage && schedule && (
-        <div className="sqb-schedule">
-          <strong>
-            {mode === "import" && schedule.from
-              ? "自动入账已开启"
-              : "自动入账未开启"}
-          </strong>
+        <details className="sqb-schedule">
+          <summary>
+            采集状态 ·{" "}
+            <strong>
+              {mode === "import" && schedule.from
+                ? "自动入账已开启"
+                : "自动入账未开启"}
+            </strong>
+          </summary>
           {data?.syncHint && <div>{data.syncHint}</div>}
           <div>
             {schedule.from && schedule.times.length
@@ -755,7 +761,7 @@ export default function Statement() {
               · 交易日 {data.syncAttempt.day} · {data.syncAttempt.message}
             </div>
           )}
-        </div>
+        </details>
       )}
       {manage && !!data?.count && (
         <MergePayment
@@ -785,7 +791,12 @@ export default function Statement() {
             0
           )}
           exchangeAdjustment={exchangeAdjustment}
-          openPool={() => openPool(day)}
+          rows={all}
+          openPool={(hint) => {
+            setPoolQuery("");
+            setSeed(hint);
+            openPool(day);
+          }}
           pool={data.pool}
           explained={explained}
           day={day}
@@ -802,12 +813,14 @@ export default function Statement() {
       )}
       {!!data?.count && data.pool && (
         <Pool
-          key={day}
+          key={day + ":" + (poolDay === day)}
           day={day}
+          seed={seed?.day === day ? seed : undefined}
           open={poolDay === day}
           historyQuery={poolQuery}
           close={() => {
             openPool(undefined);
+            setSeed(undefined);
             setPoolQuery("");
           }}
           manage={manage}

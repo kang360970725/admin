@@ -80,3 +80,81 @@
 .pool-multi .ant-alert-description {
   overflow-wrap: anywhere;
 }
+.pool-book {
+  .pool-levels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+    button {
+      cursor: pointer;
+      border: 1px solid var(--bc-line, #e7e4ef);
+      font: inherit;
+      color: inherit;
+      background: transparent;
+      border-radius: 9px;
+      padding: 6px 10px;
+      min-height: 38px;
+      &[aria-pressed="true"] {
+        background: rgba(129, 90, 220, 0.1);
+        border-color: var(--bc-accent, #8753d6);
+      }
+    }
+  }
+  .pool-hints {
+    margin-top: 6px;
+    font-size: 13px;
+    summary {
+      cursor: pointer;
+      color: var(--bc-muted, #687285);
+    }
+  }
+  .pool-seed {
+    padding: 12px;
+    background: rgba(129, 90, 220, 0.08);
+    border-radius: 12px;
+    strong {
+      display: block;
+    }
+  }
+}
+.sqb-book .sqb-schedule summary {
+  cursor: pointer;
+}
+.sqba-lead .sqba-equation {
+  padding-bottom: 8px;
+  margin-bottom: 2px;
+  border: 0;
+}
+.sqba-lead .pool-overview {
+  margin: 0;
+  padding-top: 4px;
+  border: 0;
+  details {
+    display: inline-block;
+    margin: 4px 20px 4px 0;
+    vertical-align: top;
+    font-size: 13px;
+  }
+  details[open] {
+    display: block;
+  }
+  summary {
+    font-weight: 400;
+  }
+}
+@media (max-width: 600px) {
+  .sqb-book .sqba-lead {
+    padding: 12px;
+  }
+  .pool-book .pool-levels button {
+    padding: 6px;
+    font-size: 13px;
+  }
+}
+.sqb-book .pool-overview strong,
+.sqb-book .sqb-schedule strong {
+  display: inline;
+  font-size: 14px;
+  color: var(--bc-text, #252238);
+}

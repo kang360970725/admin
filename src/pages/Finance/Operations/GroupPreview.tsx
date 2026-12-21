@@ -1,8 +1,9 @@
 import { financePost } from "@/services/api";
 import { Alert, Button, Empty, InputNumber, Select } from "antd";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Difference } from "./Difference";
 import type { Book } from "./Pool";
+import { PoolNotices, type Notice } from "./PoolNotices";
 import { RefundInfo } from "./RefundInfo";
 import { money } from "./shared";
 
@@ -21,10 +22,75 @@ type Result = {
   }[];
   funds: { ref: string; remaining: number; used: number }[];
   warnings: string[];
+  notices?: Notice[];
 };
 const price = (n: number) => "¥" + money(n);
-export default function GroupPreview({ data }: { data: Book }) {
-  const [parts, set] = useState<Part[]>([{}, {}]);
+export type SplitSeed = {
+  day: string;
+  serial: string;
+  time: string;
+  receiptId: string;
+  cents: number;
+  flows: { lineKey: string; cents: number; time: string; ref: string }[];
+};
+// Require the entire suggestion to remain available. Never substitute a
+// similar amount, another order or a related historical transaction.
+export function hydrate(data: Book, s: SplitSeed): Part[] | undefined {
+  if (
+    data.day !== s.day ||
+    data.sourceDay !== s.day ||
+    s.flows.length < 2 ||
+    s.flows.length > 3 ||
+    new Set(s.flows.map((f) => f.lineKey)).size !== s.flows.length
+  )
+    return;
+  const t = data.items.find((i) => i.id === s.receiptId);
+  if (
+    !t ||
+    t.trial ||
+    t.serial !== s.serial ||
+    t.time !== s.time ||
+    t.remaining !== s.cents ||
+    t.due !== s.cents
+  )
+    return;
+  if (s.flows.reduce((sum, f) => sum + f.cents, 0) !== t.remaining) return;
+  for (const part of s.flows) {
+    const f = data.funds.find((x) => x.lineKey === part.lineKey);
+    if (
+      !f ||
+      f.used ||
+      f.stale ||
+      f.blocked ||
+      f.trace?.block ||
+      f.paired ||
+      f.ref !== part.ref ||
+      f.time !== part.time ||
+      f.remaining !== part.cents ||
+      part.cents <= 0
+    )
+      return;
+  }
+  return s.flows.map((f) => ({
+    source: f.lineKey + "/0",
+    receiptId: t.id,
+    cents: f.cents,
+  }));
+}
+export default function GroupPreview({
+  data,
+  seed,
+  manage,
+}: {
+  manage: boolean;
+  data: Book;
+  seed?: SplitSeed;
+}) {
+  const [initial] = useState(() => seed && hydrate(data, seed));
+  const [parts, set] = useState<Part[]>(initial || [{}, {}]);
+  const [original, keep] = useState(!!initial);
+  const started = useRef(false);
+
   const [result, show] = useState<Result>();
   const [error, fail] = useState("");
   const [busy, lock] = useState(false);
@@ -69,6 +135,7 @@ export default function GroupPreview({ data }: { data: Book }) {
     };
   };
   function change(v: Part[]) {
+    keep(false);
     set(v);
     show(undefined);
     fail("");
@@ -112,13 +179,87 @@ export default function GroupPreview({ data }: { data: Book }) {
       lock(false);
     }
   }
+  useEffect(() => {
+    if (initial && valid && !started.current) {
+      started.current = true;
+      void preview();
+    }
+  }, [initial, valid]);
+  if (seed && !initial)
+    return (
+      <Alert
+        type="warning"
+        message="分笔方案已变化，未带入试算"
+        description="请关闭资金池，重新核对当天账单。流水或订单可能已被分配、退款或进入补收流程。"
+      />
+    );
   if (!sources.length || !data.items.length)
     return <Empty description="当前日期没有可组合的净收款或目标订单" />;
+  const outcome = (
+    <>
+      {error && <Alert type="error" message={error} />}
+      {result && (
+        <>
+          <PoolNotices item={result} />
+
+          <Alert
+            type="info"
+            message={"试算合计 " + price(result.total) + " · 未核销"}
+            description={
+              <>
+                {result.items.map((t) => (
+                  <div key={t.receiptId}>
+                    {t.serial} 分配 {price(t.used)}，还差 {price(t.remaining)}
+                  </div>
+                ))}
+                {result.funds.map((f) => (
+                  <div key={f.ref}>
+                    流水尾号 {f.ref.slice(-6)} 使用 {price(f.used)}，剩{" "}
+                    {price(f.remaining)}
+                  </div>
+                ))}
+                <div>
+                  目标日待查 <Difference value={result.before} /> →{" "}
+                  <Difference value={result.after} />
+                </div>
+                {data.day !== data.sourceDay && (
+                  <div>
+                    收款日待查 <Difference value={result.sourceBefore} /> →{" "}
+                    <Difference value={result.sourceAfter} />
+                  </div>
+                )}
+                {manage
+                  ? "核实付款人和原始凭证后，请回到对应流水逐笔核销。"
+                  : "当前仅可试算，需由有核销权限的人员核实凭证后处理。"}
+              </>
+            }
+          />
+        </>
+      )}
+    </>
+  );
   return (
     <div className="pool-plan pool-multi">
-      <small>
-        每行选择一笔收款和一个订单。可分笔付款、合并付款或抵用原单。本次只试算，不占用资金。
-      </small>
+      {original && seed && (
+        <div className="pool-seed">
+          <strong>{seed.serial} · 付款人待核实</strong>
+          <div>
+            {seed.flows.map((f) => price(f.cents)).join(" + ")} ={" "}
+            {price(seed.cents)}
+          </div>
+          <small>
+            {busy
+              ? "正在核对最新可用金额…"
+              : "请核实付款人和两侧凭证，试算不占用资金。"}
+          </small>
+        </div>
+      )}
+      {original && outcome}
+      {!original && (
+        <small>
+          每行选择一笔收款和一个订单。可分笔付款、合并付款或抵用原单。本次只试算，不占用资金。
+        </small>
+      )}
       {parts.map((p, i) => {
         const { f, t, cash, due, limit, repeated } = available(p, i);
         return (
@@ -156,9 +297,7 @@ export default function GroupPreview({ data }: { data: Book }) {
               }))}
             />
             {f?.trace && <RefundInfo trace={f.trace} />}
-            {f?.warnings?.map((w) => (
-              <small key={w}>{w}</small>
-            ))}
+            {f && !result && <PoolNotices item={f} />}
             <Select
               showSearch
               optionFilterProp="label"
@@ -224,47 +363,10 @@ export default function GroupPreview({ data }: { data: Book }) {
           disabled={!valid}
           onClick={preview}
         >
-          只读组合试算
+          {original && result ? "重新试算" : "只读组合试算"}
         </Button>
       </div>
-      {error && <Alert type="error" message={error} />}
-      {result && (
-        <>
-          {result.warnings.map((w) => (
-            <Alert key={w} type="warning" message={w} />
-          ))}
-          <Alert
-            type="info"
-            message={"试算合计 " + price(result.total) + " · 未核销"}
-            description={
-              <>
-                {result.items.map((t) => (
-                  <div key={t.receiptId}>
-                    {t.serial} 分配 {price(t.used)}，还差 {price(t.remaining)}
-                  </div>
-                ))}
-                {result.funds.map((f) => (
-                  <div key={f.ref}>
-                    流水尾号 {f.ref.slice(-6)} 使用 {price(f.used)}，剩{" "}
-                    {price(f.remaining)}
-                  </div>
-                ))}
-                <div>
-                  目标日待查 <Difference value={result.before} /> →{" "}
-                  <Difference value={result.after} />
-                </div>
-                {data.day !== data.sourceDay && (
-                  <div>
-                    收款日待查 <Difference value={result.sourceBefore} /> →{" "}
-                    <Difference value={result.sourceAfter} />
-                  </div>
-                )}
-                核实付款人和原始凭证后，请回到对应流水逐笔核销。
-              </>
-            }
-          />
-        </>
-      )}
+      {!original && outcome}
     </div>
   );
 }

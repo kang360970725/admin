@@ -64,6 +64,8 @@ const excessDay = shanghai.subtract(7,'day').format('YYYY-MM-DD');
 let balanceState = 'open';
 const exchangeId = 'c'.repeat(64);
 const auditDay=shanghai.subtract(10,'day').format('YYYY-MM-DD');
+const splitDay=shanghai.subtract(12,'day').format('YYYY-MM-DD');
+let staleSeed=false;
 let manage = true;
 let missingHistory = false;
 const historyDay = '2026-10-22';
@@ -114,6 +116,30 @@ async function financePost(path, body) {
   }));
   const row = orders[0];
   const bill = { key: 'line1', time, refs: ['PAY-101'], cents: 5000, fee: 0 };
+  if(day===splitDay){
+    const t={...row.receipt,id:'ORDER:1',cents:21800,due:21800,remaining:21800};
+    const flows=[{lineKey:'part-a',cents:1800,time,ref:'one'},{lineKey:'part-b',cents:20000,time,ref:'two'}];
+    const split={day,receiptId:t.id,serial:t.serial,time,cents:t.cents,flows};
+    const related={...t,id:'OTHER',serial:'OTHER'};
+    const data=flows.map(f=>({key:f.lineKey,refs:[f.ref],time,cents:f.cents}));
+    const card={id:cardId,kind:'split',orders:[t],bills:data,related:[],relatedBills:[],difference:0,reason:'分笔',next:'核对付款人',confirmable:false,split};
+    const cases=[t.id,...flows.map(f=>f.lineKey)].map(key=>({key,label:key,caseId:key}));
+    const missing={title:'收款待认领',priority:0,difference:100000,orders:[],flows:[{ref:'received',time,cents:100000,role:'本组'}],reason:['付款人待查'],events:[],next:'核实',cases:[{key:'big',caseId:'big',label:'收款'}]};
+    if(path==='sqb/analysis')return {day,negative:-21800,positive:121800,plan:[cardId],cards:[card],checklist:[missing,{cases,orders:[{...t,role:'本组'}],
+      title:'部分退款后分笔付款吻合',priority:1,difference:0,flows,reason:['退款后'],events:[],next:'核实',split}]};
+    if(path==='sqb/list')return {day,count:5,gross:165400,refund:0,rows:[{status:'billOnly',bill:{key:'big',cents:100000,refs:['received'],time}},{receipt:t,status:'systemOnly'},...data.map(bill=>({bill,status:'billOnly'})),
+      {status:'ambiguous',receipt:related,bill:{...bill,key:'x',cents:21800}},
+      {status:'offset',receipt:{...related,id:'OFFSET',serial:'TIME'},bill:{...bill,key:'z',cents:21800}}],
+      pool:{remaining:100000,raw:100000,more:121800,less:21800,allocated:0,breakdown:[],poolEffect:0,inherited:0}};
+    if(path==='sqb/pool')return {day,sourceDay:day,items:[t],history:[],originals:[],funds:flows.map((f,i)=>({...f,face:f.cents,used:0,
+      remaining:staleSeed&&!i?0:f.cents,status:'billOnly',notices:[{level:'candidate',message:'普通候选'}]}))};
+    if(path==='sqb/pool-group-preview'){
+      assert.deepEqual(body.parts.map(p=>[p.lineKey,p.cents,p.receiptId]),[['part-a',1800,t.id],['part-b',20000,t.id]]);
+      return {total:21800,before:100000,after:100000,items:[{receiptId:t.id,serial:t.serial,used:21800,remaining:0}],funds:[],warnings:[],notices:[{level:'candidate',message:'普通候选'}]};
+    }
+    if(path==='sqb/backlog')return {items:[],archive:[]};
+    throw Error('Unexpected split write '+path);
+  }
   const saved = day !== empty && day !== blocked;
   if(day===excessDay){
     const parts=orders.slice(0,2).map(({receipt},i)=>({...receipt,cents:i?50400:32000}));
@@ -380,6 +406,40 @@ async function dialog(title) {
     () => dialogs().length === 1 && dialogs()[0].textContent.includes(title) && dialogs()[0],
     title,
   );
+}
+async function checkSplit(){
+ const start=calls.length;
+ const switchDay=async d=>{Simulate.change(document.querySelector('#select-day'),{target:{value:d}});await single(d)};
+ await switchDay(splitDay);
+ const tab=async name=>(await wait(()=>all('.audit-sections button').find(n=>n.textContent.includes(name)),name)).click();
+ await wait(()=>button('带入组合试算',document.querySelector('.audit-shortcut')||document),'gap shortcut');
+ assert(document.querySelector('.audit-guide').textContent.includes('1,000.00'));
+ await tab('另需复核');
+ await wait(()=>document.querySelector('.audit-record')?.textContent.includes('同额争用'),'contested');
+ await tab('暂无异常');
+ await wait(()=>document.querySelector('.audit-record')?.textContent.includes('时间试配'),'trial');
+ await tab('金额吻合');
+ await click('带入组合试算');
+ const verify=async()=>{
+  const drawer=await dialog('收款资金池');
+  await wait(()=>drawer.textContent.includes('试算合计 ¥218.00'),'seeded net split');
+  assert(!drawer.querySelector('.pool-hints').open);
+  assert(!drawer.textContent.includes('确认核销'));
+  drawer.querySelector('.ant-drawer-close').click();await single(splitDay);
+ };
+ await verify();
+ await click('排查分析');
+ await click('带入组合试算',await dialog('排查分析'));
+ await verify();
+ staleSeed=true;
+ await click('带入组合试算');
+ const panel=await dialog('收款资金池');
+ await wait(()=>panel.textContent.includes('分笔方案已变化'),'stale split');
+ assert.equal(calls.slice(start).filter(c=>c.path==='sqb/pool-group-preview').length,2);
+ assert(calls.slice(start).every(c=>['sqb/list','sqb/analysis','sqb/pool','sqb/backlog','sqb/pool-group-preview'].includes(c.path)));
+ staleSeed=false;
+ panel.querySelector('.ant-drawer-close').click();await single(splitDay);
+ await switchDay(yesterday);
 }
 async function checkPool() {
   await click(manage?'查看资金与核销':'查看资金去向');
@@ -719,6 +779,7 @@ async function main() {
   await checkDuplicate();
   duplicateCase=false;
   await checkPool();
+  await checkSplit();
   await checkMerge();
   await checkBalance();
   await checkExchange(refundedDay);
@@ -748,6 +809,7 @@ async function main() {
   Simulate.change(document.querySelector('#select-day'), { target: { value: yesterday } });
   await single(yesterday);
   await checkPool();
+  await checkSplit();
   assert(!button('合并付款'));
   await click('排查分析');
   assert(!button('跟进核查', await dialog('排查分析')));
@@ -765,7 +827,7 @@ async function main() {
   assert(calls.slice(beforeLedger).every(x=>x.path==='stored-value/list'));
   assert.deepEqual(duplicateKeys, []);
   console.log(
-    'SQB summary, follow-up, details, modal dismissal, merge, exchange, both duplicate correction choices, customer balance and reusing a trial passed.',
+    'SQB status filters, split previews, stale suggestions, tiered notices, summary, follow-up, details, modal dismissal, merge, exchange, both duplicate correction choices, customer balance and reusing a trial passed.',
   );
 }
 main()

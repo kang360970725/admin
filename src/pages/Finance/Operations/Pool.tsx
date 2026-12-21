@@ -17,6 +17,7 @@ import dayjs from "dayjs";
 import { useState } from "react";
 import { Difference } from "./Difference";
 import GroupPreview from "./GroupPreview";
+import { PoolNotices, priority, type Notice } from "./PoolNotices";
 import { RefundInfo, type RefundTrace } from "./RefundInfo";
 import "./pool.less";
 import { money, today, useFinance } from "./shared";
@@ -56,6 +57,7 @@ type Source = {
   trace?: RefundTrace;
   net?: number;
   warnings?: string[];
+  notices?: Notice[];
   lineKey: string;
   ref: string;
   face: number;
@@ -99,6 +101,7 @@ export type Book = {
 };
 type Preview = {
   warnings?: string[];
+  notices?: Notice[];
   before: number;
   after: number;
   sourceBefore: number;
@@ -111,6 +114,7 @@ type Preview = {
   sourceLeft: number;
 };
 type Props = {
+  seed?: import("./GroupPreview").SplitSeed;
   historyQuery?: string;
   day: string;
   manage: boolean;
@@ -225,9 +229,7 @@ function Allocation({
         )}
       </div>
       {f.trace && <RefundInfo trace={f.trace} />}
-      {(preview?.warnings || f.warnings)?.map((w) => (
-        <Alert type="warning" key={w} message={w} />
-      ))}
+      <PoolNotices item={preview || f} />
       {(f.status === "ambiguous" || f.status === "offset") && (
         <Alert
           type="warning"
@@ -397,9 +399,11 @@ function PoolBook(
     day,
     sourceDay,
   });
-  const [tab, setTab] = useState(props.historyQuery ? "history" : "funds"),
+  const [tab, setTab] = useState(
+      props.seed ? "group" : props.historyQuery ? "history" : "funds"
+    ),
     [query, setQuery] = useState(props.historyQuery || ""),
-    [alertsOnly, alerts] = useState(false),
+    [level, choose] = useState(0),
     [selected, pick] = useState<Source>(),
     [undo, revoke] = useState<Event>(),
     [note, setNote] = useState("");
@@ -413,16 +417,10 @@ function PoolBook(
   const search = (...values: unknown[]) =>
     values.join(" ").toLowerCase().includes(query.trim().toLowerCase());
   const sources = tab === "originals" ? data.originals : data.funds;
-  const needsReview = (f: Source) =>
-    !!(
-      f.stale ||
-      f.trace?.block ||
-      f.warnings?.some(
-        (w) => !w.startsWith("已有配对") && !w.startsWith("已分配 ")
-      )
-    );
-  const flagged = sources.filter(needsReview);
-  const list = (alertsOnly && flagged.length ? flagged : sources)
+  const stopped = sources.filter((f) => priority(f) === 2).length;
+  const review = sources.filter((f) => priority(f) === 1).length;
+  const list = sources
+    .filter((f) => !level || priority(f) === level)
     .filter((f) =>
       search(
         f.ref,
@@ -438,6 +436,7 @@ function PoolBook(
     )
     .sort(
       (a, b) =>
+        priority(b) - priority(a) ||
         Number(!!a.blocked) - Number(!!b.blocked) ||
         Number(!!a.paired) - Number(!!b.paired)
     );
@@ -497,7 +496,7 @@ function PoolBook(
         activeKey={tab}
         onChange={(v) => {
           setTab(v);
-          alerts(false);
+          choose(0);
           setQuery("");
         }}
         items={[
@@ -508,18 +507,20 @@ function PoolBook(
         ]}
       />
       {tab === "group" ? (
-        <GroupPreview data={data} />
+        <GroupPreview data={data} manage={manage} seed={props.seed} />
       ) : (
         <>
-          {tab !== "history" && !!flagged.length && (
-            <div className="pool-line" style={{ marginBottom: 12 }}>
-              <Checkbox
-                checked={alertsOnly}
-                onChange={(e) => alerts(e.target.checked)}
-              >
-                只看需复核的流水（{flagged.length}）
-              </Checkbox>
-              <small>同额争用、退款异常或已有占用</small>
+          {tab !== "history" && (
+            <div className="pool-levels">
+              {["全部", "需复核", "暂停分配"].map((name, i) => (
+                <button
+                  key={name}
+                  aria-pressed={level === i}
+                  onClick={() => choose(i)}
+                >
+                  {name} <b>{[sources.length, review, stopped][i]}</b>
+                </button>
+              ))}
             </div>
           )}
           <Input.Search
@@ -638,13 +639,7 @@ function PoolBook(
                   </div>
                   <div>{f.ref}</div>
                   {f.trace && <RefundInfo trace={f.trace} />}
-                  {f.warnings
-                    ?.filter(
-                      (w) => w !== f.trace?.block && !w.startsWith("已有配对")
-                    )
-                    .map((w) => (
-                      <Alert type="warning" key={w} message={w} />
-                    ))}
+                  <PoolNotices item={f} compact />
                   <div className="pool-line">
                     <small>
                       {f.sourceId ? (
@@ -698,16 +693,13 @@ export function DailyPool({
         <strong>收款资金池 · 已核验流水 {price(s.allocated)}</strong>
         <Button onClick={show}>查看资金{manage ? "与核销" : "去向"}</Button>
       </div>
-      <div>
-        {s.clear ? (
-          "收款与系统记录已全部核对"
-        ) : (
-          <>
-            收钱吧多出的金额 <Difference value={s.more} />
-            　系统记录多出的金额 <Difference value={-s.less} />
-            　待查净差 <Difference value={s.remaining} />
-          </>
-        )}
+      <details>
+        <summary>查看未配对金额和分类</summary>
+        <small>
+          流水待认领 <Difference value={s.more} />
+          　系统待核实 <Difference value={-s.less} />
+          。其中可能有同一笔钱，仍需核实。
+        </small>
         {!!s.breakdown.length && (
           <div className="pool-buckets">
             {s.breakdown.map((b) => (
@@ -717,7 +709,7 @@ export function DailyPool({
             ))}
           </div>
         )}
-      </div>
+      </details>
       {!!s.refundWarnings && (
         <Alert
           type="warning"
@@ -735,12 +727,6 @@ export function DailyPool({
             <RefundInfo key={t.payment.key} trace={t} />
           ))}
         </details>
-      )}
-      {!!(s.trialCount || s.contestedCount) && (
-        <small>
-          另有时间试配 {s.trialCount} 笔 {price(s.trial)}，同额争用{" "}
-          {s.contestedCount} 笔 {price(s.contested)}。均未人工核销。
-        </small>
       )}
       {!!s.stale && (
         <Alert
@@ -783,6 +769,7 @@ export default function Pool({
             <PoolBook
               key={day}
               {...props}
+              seed={day === props.day ? props.seed : undefined}
               sourceDay={day}
               busy={busy}
               lock={lock}

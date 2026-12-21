@@ -14,7 +14,9 @@ import {
 import { useRef, useState } from "react";
 import Checklist, { type Task } from "./Checklist";
 import { Difference } from "./Difference";
+import type { SplitSeed } from "./GroupPreview";
 import { DailyPool } from "./Pool";
+import type { Row } from "./Statement";
 import "./analysis.less";
 import { money, useFinance } from "./shared";
 
@@ -46,6 +48,7 @@ type Order = {
 };
 type Flow = { key: string; refs: string[]; time: string; cents: number };
 type Card = {
+  split?: SplitSeed;
   id: string;
   kind: keyof typeof names;
   orders: Order[];
@@ -86,7 +89,8 @@ type Props = {
   system: number;
   explained: number;
   pool?: import("./Pool").Summary;
-  openPool: () => void;
+  openPool: (seed?: SplitSeed) => void;
+  rows: Row[];
   duplicateAdjustment: number;
   exchangeAdjustment: number;
   canOpen: boolean;
@@ -150,6 +154,7 @@ function Content({
   follow,
   data,
   focus,
+  openPool,
   reload,
 }: Props & { data: Result; focus: string; reload: () => void }) {
   const [filter, setFilter] = useState(
@@ -548,6 +553,11 @@ function Content({
                   {c.kind === "duplicate" ? "跟进核查 · 合并退单" : "跟进核查"}
                 </Button>
               )}
+              {c.split && (
+                <Button size="small" onClick={() => openPool(c.split)}>
+                  带入组合试算
+                </Button>
+              )}
               {manage && c.confirmable && !c.exchange?.block && (
                 <Button
                   type="primary"
@@ -795,9 +805,13 @@ export default function Analysis(props: Props) {
   const disputed = data.cards.filter((c) => c.kind === "contested").length;
   const sentence =
     remaining < 0
-      ? "收钱吧到账少于系统记录"
+      ? adjusted
+        ? "收钱吧少于系统记录"
+        : "收钱吧到账少于系统记录"
       : remaining > 0
-      ? "收钱吧到账多于系统记录"
+      ? adjusted
+        ? "收钱吧多于系统记录"
+        : "收钱吧到账多于系统记录"
       : data.cards.length || (props.pool && !props.pool.clear)
       ? "净差为零，仍有记录待核实"
       : "当日金额一致";
@@ -881,9 +895,6 @@ export default function Analysis(props: Props) {
                   <Difference value={props.exchangeAdjustment} />
                 </span>
               )}
-              <span>
-                剩余差额 <Difference value={remaining} />
-              </span>
             </>
           )}
         </div>
@@ -891,12 +902,27 @@ export default function Analysis(props: Props) {
           <DailyPool
             summary={props.pool}
             manage={props.manage}
-            show={props.openPool}
+            show={() => props.openPool()}
           />
         )}
-        {!!data.checklist?.length && (
+        {data.checklist && (!!data.checklist.length || !!props.rows.length) && (
           <Checklist
             tasks={data.checklist}
+            day={props.day}
+            remaining={remaining}
+            rows={props.rows}
+            openPool={props.openPool}
+            riskIds={
+              new Set(
+                data.cards.flatMap((c) =>
+                  c.kind === "duplicate"
+                    ? [...c.orders, ...c.related].map((o) => o.id)
+                    : c.exchange?.original
+                    ? [c.exchange.original.id]
+                    : []
+                )
+              )
+            }
             canOpen={props.canOpen}
             manage={props.manage}
             inspect={props.inspect}
@@ -985,24 +1011,28 @@ export default function Analysis(props: Props) {
             )}
           </>
         )}
-        <div className="sqba-queue">
-          {!!exact.length && (
-            <Button type="link" onClick={() => show("疑似匹配")}>
-              核对 {exact.length} 组可能对应的收款
-            </Button>
-          )}
-          {!!disputed && (
-            <Button type="link" onClick={() => show("同额待核")}>
-              检查 {disputed} 组同额订单
-            </Button>
-          )}
-        </div>
-        <details>
-          <summary>为什么两边还有很多未配对的金额？</summary>
-          系统有 ¥{money(Math.abs(data.negative))} 暂时找不到对应收款，收钱吧有
-          ¥{money(data.positive)}{" "}
-          暂时找不到对应的系统记录。这两边可能包含同一笔钱，只看两者相减的差额。客服确认时间可能比付款晚几小时，建议按收钱吧流水号核实。
-        </details>
+        {!data.checklist && (
+          <div className="sqba-queue">
+            {!!exact.length && (
+              <Button type="link" onClick={() => show("疑似匹配")}>
+                核对 {exact.length} 组可能对应的收款
+              </Button>
+            )}
+            {!!disputed && (
+              <Button type="link" onClick={() => show("同额待核")}>
+                检查 {disputed} 组同额订单
+              </Button>
+            )}
+          </div>
+        )}
+        {!data.checklist && (
+          <details>
+            <summary>为什么两边还有很多未配对的金额？</summary>
+            系统有 ¥{money(Math.abs(data.negative))}{" "}
+            暂时找不到对应收款，收钱吧有 ¥{money(data.positive)}{" "}
+            暂时找不到对应的系统记录。这两边可能包含同一笔钱，只看两者相减的差额。客服确认时间可能比付款晚几小时，建议按收钱吧流水号核实。
+          </details>
+        )}
       </section>
       <Modal
         width={940}
@@ -1019,6 +1049,10 @@ export default function Analysis(props: Props) {
             data={data}
             focus={focus}
             reload={reload}
+            openPool={(seed) => {
+              show(undefined);
+              props.openPool(seed);
+            }}
             follow={(key, cardId, peerId) => {
               show(undefined);
               props.follow(key, cardId, peerId);
