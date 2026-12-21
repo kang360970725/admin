@@ -12,6 +12,8 @@ const { window } = new JSDOM('<div id="root"></div>', {
 });
 for (const key of [
   'window',
+  'FormData',
+  'File',
   'document',
   'HTMLElement',
   'SVGElement',
@@ -62,10 +64,22 @@ const excessDay = shanghai.subtract(7,'day').format('YYYY-MM-DD');
 let balanceState = 'open';
 const exchangeId = 'c'.repeat(64);
 let manage = true;
+let missingHistory = false;
+const historyDay = '2026-10-22';
 const calls = [];
 const cardId = 'a'.repeat(64);
 async function financePost(path, body) {
   calls.push({ path, body });
+  if (path === 'sqb/import') {
+    assert.equal(body.get('historyDay'),historyDay);
+    assert.equal(body.get('file').name, 'history.xlsx');
+    if (body.has('confirm')) {
+      assert.equal(body.get('confirm'),'history-token');
+      missingHistory = false;
+    }
+    return {verified:true,token:'history-token',count:1,days:[historyDay],sample:[],duplicates:0,
+      skipped:0,gross:38800,refund:0,fee:0,settlement:388};
+  }
   const day = body.day;
   const time = day + ' 10:15:00';
   const orders = [3000, 2000, 1500].map((cents, i) => ({
@@ -175,7 +189,7 @@ async function financePost(path, body) {
             reason: '模拟换单补差',
             next: '核实原款去向',
             difference: -38800,
-            confirmable: !refunded,
+            confirmable: !refunded && !missingHistory,
             conflict: false,
             exchange: {
               original,
@@ -188,7 +202,8 @@ async function financePost(path, body) {
                 time: day + ' 10:10:00',
               },
               state: refunded ? 'SUCCESS' : 'MANUAL_REQUIRED',
-              block: refunded ? '已退回客户，禁止抵用' : undefined,
+              ...(missingHistory ? {historyDay, missingStatement:true, payment:undefined} : {}),
+              block: missingHistory ? '请补录历史账单' : refunded ? '已退回客户，禁止抵用' : undefined,
               included: false,
               evidence: '原单与新单客户标识相同',
             },
@@ -239,7 +254,7 @@ async function financePost(path, body) {
       return {
         ...(body.peerId?{warning:'两单项目不同'}:{}),token: 'pair-token', bill: {...bill,cents:39500},
         options: [
-          {...row.receipt, id:'SUPPLEMENT:1:55300', kind:'SUPPLEMENT', cents:39500, remaining:15800, createdAt:older+'T01:00:00Z'},
+          {...row.receipt, id:'SUPPLEMENT:1:55300', memberLinked:true, kind:'SUPPLEMENT', cents:39500, remaining:15800, createdAt:older+'T01:00:00Z'},
           {...orders[1].receipt, id:'ORDER:2', cents:39500, remaining:0, createdAt:day+'T01:00:00Z'},
         ],
       };
@@ -381,6 +396,44 @@ async function checkMerge() {
     ],
   );
 }
+async function checkHistory() {
+  missingHistory = true;
+  const label='补录'+historyDay+'账单';
+  Simulate.change(document.querySelector('#select-day'), {target:{value:exchangeDay}});
+  await single(exchangeDay);
+  if (!manage) {
+    assert(!button(label));
+    assert(document.body.textContent.includes('请财务补录'));
+    await click('查换单');
+    const modal=await dialog('排查分析');
+    assert(!button(label,modal));
+    modal.querySelector('.ant-modal-close').click();
+    await single(exchangeDay);
+    missingHistory=false;
+    return;
+  }
+  await click(label);
+  const first=await dialog('补录历史账单');
+  assert(first.textContent.includes('OLD-ORDER-21'));
+  assert(button('确认补录',first).disabled);
+  first.querySelector('.ant-modal-close').click();
+  await single(exchangeDay);
+  await click('查换单');
+  await click(label,await dialog('排查分析'));
+  const modal=await dialog('补录历史账单');
+  assert(modal.textContent.includes(historyDay));
+  const submit=button('确认补录',modal);
+  assert(submit.disabled);
+  const input = document.querySelector('input[type=file]');
+  Simulate.change(input,{target:{files:[new File(['fixture'],'history.xlsx')]}});
+  await wait(()=>!submit.disabled,'preview');
+  assert.equal(calls.filter(c=>c.path==='sqb/import').length,1);
+  submit.click();
+  await single(exchangeDay);
+  await wait(()=>!button(label),'reloaded original day');
+  assert.equal(calls.filter(c=>c.path==='sqb/import').length,2);
+  assert(!calls.some(c=>c.path==='sqb/confirm-group' && c.body.id===exchangeId));
+}
 async function checkExchange(day = exchangeDay) {
   Simulate.change(document.querySelector('#select-day'), { target: { value: day } });
   await single(day);
@@ -477,6 +530,7 @@ async function checkDuplicate() {
     assert(submit.disabled);
     assert(drawer.textContent.includes('按 ¥158.00 重算收益'));
     assert(drawer.textContent.includes('不向客户退款'));
+    assert(drawer.textContent.includes('关联会员 · 人工收款，不变更储值余额'));
     radios[index].click();
     await wait(()=>radios[index].checked,'chose target');
     assert(submit.disabled);
@@ -576,6 +630,7 @@ async function main() {
   await checkMerge();
   await checkBalance();
   await checkExchange(refundedDay);
+  await checkHistory();
   await checkExchange();
   assert(!calls.some((x) => x.path === 'sqb/sync'));
   Simulate.change(document.querySelector('#select-day'), {
@@ -594,6 +649,9 @@ async function main() {
   await wait(() => button('查看试算'), 'saved trial');
   assert.equal(calls.filter((x) => x.path === 'sqb/sync').length, 1);
   manage = false;
+  await checkHistory();
+  Simulate.change(document.querySelector('#select-day'),{target:{value:yesterday}});
+  await single(yesterday);
   await checkExchange();
   Simulate.change(document.querySelector('#select-day'), { target: { value: yesterday } });
   await single(yesterday);

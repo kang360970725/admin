@@ -59,6 +59,8 @@ type Card = {
     state: "SUCCESS" | "MANUAL_REQUIRED";
     included: boolean;
     priorRefundDay?: string;
+    historyDay?: string;
+    missingStatement?: boolean;
     block?: string;
     evidence: string;
     original?: Order;
@@ -83,6 +85,7 @@ type Props = {
   exchangeAdjustment: number;
   canOpen: boolean;
   refresh: () => void;
+  importHistory: (day: string, serial: string) => void;
   inspect: (day: string, query: string) => void;
   follow: (key: string, cardId?: string, peerId?: string) => void;
   merge: () => void;
@@ -101,12 +104,43 @@ const refundLabel = (x: NonNullable<Card["exchange"]>) =>
   x.state === "SUCCESS" ? "系统显示退款成功" : "退款待人工处理";
 const exchangeFirst = (a: Card, b: Card) =>
   Number(b.kind === "exchange") - Number(a.kind === "exchange");
+function historyAction(
+  x: Card["exchange"],
+  {
+    manage,
+    importHistory,
+    inspect,
+  }: Pick<Props, "manage" | "importHistory" | "inspect">
+) {
+  if (!x?.historyDay || !x.block) return null;
+  const date = x.historyDay;
+  const serial = x.refund.serial;
+  if (x.missingStatement) {
+    return manage ? (
+      <Button
+        size="small"
+        type="primary"
+        onClick={() => importHistory(date, serial)}
+      >
+        补录 {date} 账单
+      </Button>
+    ) : (
+      <small>请财务补录 {date} 账单</small>
+    );
+  }
+  return (
+    <Button size="small" onClick={() => inspect(date, serial)}>
+      查看 {date} 明细
+    </Button>
+  );
+}
 function Content({
   day,
   manage,
   canOpen,
   refresh,
   inspect,
+  importHistory,
   follow,
   data,
   focus,
@@ -396,7 +430,8 @@ function Content({
                 c.exchange!.refund.serial,
                 "→",
                 c.orders[0]?.serial,
-                c.exchange!.payment?.time.slice(0, 10) ||
+                c.exchange!.historyDay ||
+                  c.exchange!.payment?.time.slice(0, 10) ||
                   c.exchange!.refund.time.slice(0, 10),
                 "¥" + money(-c.exchange!.refund.cents),
                 c.exchange!.payment?.refs[0],
@@ -487,6 +522,7 @@ function Content({
               >
                 定位明细
               </Button>
+              {historyAction(c.exchange, { manage, importHistory, inspect })}
               {manage && c.difference !== 0 && (
                 <Button
                   size="small"
@@ -843,6 +879,7 @@ export default function Analysis(props: Props) {
                       ? "系统净收已扣减"
                       : "系统净收未扣减"}
                   </div>
+                  {historyAction(c.exchange, props)}
                 </div>
                 <b>
                   {c.difference ? (
@@ -938,6 +975,10 @@ export default function Analysis(props: Props) {
             follow={(key, cardId, peerId) => {
               show(undefined);
               props.follow(key, cardId, peerId);
+            }}
+            importHistory={(day, serial) => {
+              show(undefined);
+              props.importHistory(day, serial);
             }}
             inspect={(day, q) => {
               show(undefined);

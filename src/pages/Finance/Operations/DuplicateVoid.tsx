@@ -7,6 +7,7 @@ import type { Row } from "./Statement";
 
 type Choice = NonNullable<Row["receipt"]> & {
   project?: string;
+  memberLinked?: boolean;
   remaining: number;
   createdAt: string;
 };
@@ -144,6 +145,9 @@ export default function DuplicateVoid({
                     {label(r)} {price}
                   </b>
                 </Radio>
+                {r.memberLinked && (
+                  <div>关联会员 · 人工收款，不变更储值余额</div>
+                )}
                 <div>
                   {i ? "后开单" : "先开单"} ·{" "}
                   {canOpen ? (

@@ -253,6 +253,15 @@ export default function Statement() {
   const [savingDay, setSavingDay] = useState<string>();
   const syncing = useRef(false);
   const file = useRef<File>();
+  const [historyTarget, setHistoryTarget] = useState<{
+    day: string;
+    serial: string;
+  }>();
+  const closeImport = () => {
+    setPreview(undefined);
+    setHistoryTarget(undefined);
+    file.current = undefined;
+  };
   const {
     data: response,
     refresh: refreshDay,
@@ -348,24 +357,46 @@ export default function Statement() {
     setPage(1);
   };
   const importFile = async (confirm?: string) => {
-    if (!file.current || busy) return;
+    if (!manage || !file.current || busy) return;
     const body = new FormData();
     body.append("file", file.current);
+    if (historyTarget) body.append("historyDay", historyTarget.day);
     if (confirm) body.append("confirm", confirm);
     setBusy(true);
     try {
       const res = await financePost<Preview>("sqb/import", body);
       if (!res?.days?.length || !res.token) throw new Error("账单预览不可用");
+      if (
+        historyTarget &&
+        (!res.verified ||
+          res.duplicates ||
+          res.days.length !== 1 ||
+          res.days[0] !== historyTarget.day)
+      ) {
+        message.error("请重新选择 " + historyTarget.day + " 的完整原始账单");
+        return;
+      }
       if (!confirm) {
         setPreview(res);
         return;
       }
-      setDay(res.days[res.days.length - 1]);
-      setQ("");
-      pick("issues");
-      setPreview(undefined);
+      closeImport();
+      if (historyTarget) {
+        trials.current.delete(historyTarget.day);
+        message.success(
+          "已补录 " +
+            historyTarget.day +
+            " 的 " +
+            res.count +
+            " 笔流水，请重新核实换单"
+        );
+      } else {
+        setDay(res.days[res.days.length - 1]);
+        setQ("");
+        pick("issues");
+        message.success("新增 " + res.count + " 笔，已同步每日账单");
+      }
       refresh();
-      message.success("新增 " + res.count + " 笔，已同步每日账单");
     } catch (e) {
       message.error(errorText(e));
     } finally {
@@ -619,7 +650,9 @@ export default function Statement() {
             hidden
             accept=".csv,.xlsx"
             onChange={(e) => {
-              file.current = e.target.files?.[0];
+              if (!e.target.files?.[0] || busy) return;
+              setPreview(undefined);
+              file.current = e.target.files[0];
               e.target.value = "";
               if (file.current) {
                 if (file.current.size > 5242880)
@@ -686,6 +719,11 @@ export default function Statement() {
         <Analysis
           key={`analysis:${day}:${revision}`}
           merge={() => setMerge({ day })}
+          importHistory={(date, serial) => {
+            if (!manage || busy || date >= day) return;
+            closeImport();
+            setHistoryTarget({ day: date, serial });
+          }}
           follow={(key, cardId, peerId) => follow({ key, cardId, peerId })}
           cash={data.gross - data.refund}
           system={system}
@@ -972,17 +1010,40 @@ export default function Statement() {
         </>
       )}
       <Modal
-        title="确认导入账单"
-        open={!!preview}
+        title={historyTarget ? "补录历史账单" : "确认导入账单"}
+        open={!!preview || !!historyTarget}
         onCancel={() => {
-          if (!busy) setPreview(undefined);
+          if (!busy) closeImport();
         }}
-        okText="确认导入"
-        okButtonProps={{ disabled: !preview?.count }}
+        okText={historyTarget ? "确认补录" : "确认导入"}
+        okButtonProps={{ disabled: !manage || !preview?.count }}
         confirmLoading={busy}
         onOk={() => importFile(preview?.token)}
         cancelText="取消"
       >
+        {historyTarget && (
+          <Space direction="vertical" size={12} style={{ width: "100%" }}>
+            <Alert
+              type="info"
+              showIcon
+              message={historyTarget.day + " · 原单 " + historyTarget.serial}
+              description={
+                "请从收钱吧按交易日导出本门店当天全部流水，保留表头和汇总，不筛选客户或金额。补录后继续核查 " +
+                day +
+                " 的换单，需人工确认才能抵用。"
+              }
+            />
+            <Button
+              block
+              loading={busy && !preview}
+              disabled={busy || !manage}
+              icon={<UploadOutlined />}
+              onClick={() => input.current?.click()}
+            >
+              {preview ? "重新选择账单" : "选择账单并预览"}
+            </Button>
+          </Space>
+        )}
         {preview && (
           <>
             <h3>
@@ -1037,7 +1098,11 @@ export default function Statement() {
             <Alert
               type="warning"
               showIcon
-              message="请核对样例和金额。导入后按当日全部已导入明细更新日账单，原手填版本留存。请确保覆盖完整营业日。"
+              message={
+                historyTarget
+                  ? "请核对日期、笔数和金额，确认后将新增这一天的整份账单。"
+                  : "请核对样例和金额。导入后按当日全部已导入明细更新日账单，原手填版本留存。请确保覆盖完整营业日。"
+              }
             />
           </>
         )}
