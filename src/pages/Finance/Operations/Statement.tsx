@@ -25,6 +25,7 @@ import { useEffect, useRef, useState } from "react";
 import Analysis from "./Analysis";
 import { Difference, PreviousUnpaid, type Previous } from "./Difference";
 import FollowUp from "./FollowUp";
+import MonthPreview from "./MonthPreview";
 import HourlyAudit from "./HourlyAudit";
 import MergePayment, { canMerge } from "./MergePayment";
 import "./operations.less";
@@ -106,6 +107,7 @@ type Totals = {
   syncBlockedReason?: string;
   syncHint?: string;
   syncAttempt?: { day: string; at: string; message: string };
+  dailyCatchupDays?: number;
   syncSchedule?: { from: string | null; times: string[] };
   pool?: Summary;
   syncMode?: "off" | "preview" | "import";
@@ -664,6 +666,7 @@ export default function Statement() {
             icon={<ReloadOutlined />}
             onClick={refresh}
           />
+          {manage && <MonthPreview day={day} busy={busy} canOpen={canViewOrderDetail} />}
           {saved && <Tag color="success">已保存账单</Tag>}
           {manage && pending && (
             <Button disabled={busy} onClick={() => setTrialResult(pending)}>
@@ -679,7 +682,7 @@ export default function Statement() {
                   ? "从收钱吧抓取并试算？"
                   : "抓取并导入 " + day + " 的完整流水？"
               }
-              description="仅支持近七个已结束交易日，昨日流水于北京时间 15 点后可用。"
+              description="交易日次日北京时间 15 点后可抓取。历史月度试算始终只读。"
               onConfirm={() => sync()}
               okText="继续"
               cancelText="取消"
@@ -734,7 +737,7 @@ export default function Statement() {
             {schedule.from && schedule.times.length
               ? `北京时间每天 ${schedule.times.join("、")} ${
                   mode === "import" ? "自动入账" : "自动试算（不保存）"
-                }，检查近 7 个已结束交易日，自 ${
+                }，定时检查近 ${data?.dailyCatchupDays || 7} 个已结束交易日，自 ${
                   schedule.from
                 } 起，已有日账或流水会跳过。`
               : mode === "off"

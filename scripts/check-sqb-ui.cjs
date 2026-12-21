@@ -84,6 +84,12 @@ async function financePost(path, body) {
     return {verified:true,token:'history-token',count:1,days:[historyDay],sample:[],duplicates:0,
       skipped:0,gross:38800,refund:0,fee:0,settlement:388};
   }
+  if(path==='sqb/month-preview'){
+    assert.deepEqual(Object.keys(body),['month']);
+    return {mode:'preview',month:body.month,covered:1,short:-38800,extra:0,net:10000,system:48800,fetched:1,days:[
+      {day:body.month+'-01',source:'preview',net:10000,gross:10000,refund:0,count:1,system:48800,systemCount:2,difference:-38800,pairs:[],tasks:[{title:'查前一晚付款',difference:-38800,reason:['跨日同额线索'],next:'核实付款人',orders:[{role:'本组',serial:'MONTH-TEST',id:10,cents:38800,time:'2026-12-14 00:04:00'}],flows:[]}]},
+      {day:body.month+'-02',source:'missing',net:null,system:1234,difference:null,pairs:[],tasks:[]}]};
+  }
   const day = body.day;
   if(path==='sqb/hourly-audit')return {checked:2,items:[{day:auditDay,serial:'HIST-144',id:99,paid:14400,pending:9600,confirmed:0,gap:4800,full:true,refunds:[]}]};
   if(path==='stored-value/list'){
@@ -367,9 +373,9 @@ const overrides = {
   antd: {
     ...antd,
     message: { success() {}, error: assert.fail, info: assert.fail },
-    DatePicker: ({ value, onChange }) =>
+    DatePicker: ({ value, onChange, picker }) =>
       React.createElement('input', {
-        id: 'select-day',
+        id: picker==='month'?'select-month':'select-day',
         value: value.format('YYYY-MM-DD'),
         onChange: (e) => onChange(dayjs(e.target.value)),
       }),
@@ -777,6 +783,21 @@ async function main() {
   );
   await single(yesterday);
   assert(!calls.some(x=>x.path==='sqb/hourly-audit'));
+  await click('历史月度试算');
+  const monthPanel=await dialog('历史月度试算');
+  assert(!calls.some(x=>x.path==='sqb/month-preview'));
+  const beforeMonth=calls.length;
+  await click('按月抓取并试算',monthPanel);
+  await wait(()=>monthPanel.querySelectorAll('.month-day').length===2,'monthly preview');
+  assert(monthPanel.textContent.includes('缺明细'));
+  monthPanel.querySelector('.month-day').click();
+  await wait(()=>monthPanel.textContent.includes('跨日同额线索'),'prior evening');
+  assert(!monthPanel.querySelector('a[href="/orders/10"]'));
+  assert(!button('确认核销',monthPanel));
+  await click('返回逐日清单',monthPanel);
+  monthPanel.querySelector('.ant-drawer-close').click();
+  await single(yesterday);
+  assert.deepEqual(calls.slice(beforeMonth).map(x=>x.path),['sqb/month-preview']);
   await click('开始检查');
   await wait(()=>document.body.textContent.includes('HIST-144'),'historical hourly refund');
   assert(document.body.textContent.includes('登记少了 ¥48.00'));
@@ -851,6 +872,7 @@ async function main() {
   assert.equal(calls.filter((x) => x.path === 'sqb/sync').length, 1);
   manage = false;
   await checkHistory();
+  assert(!button('历史月度试算'));
   Simulate.change(document.querySelector('#select-day'),{target:{value:yesterday}});
   await single(yesterday);
   await checkExchange();

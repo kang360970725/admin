@@ -1,0 +1,109 @@
+.sqb-month {
+  color: var(--bc-text, inherit);
+  font-variant-numeric: tabular-nums;
+  p,
+  small {
+    color: var(--bc-muted, #71748d);
+    line-height: 1.65;
+  }
+  p {
+    margin: 10px 0;
+  }
+  small {
+    display: block;
+  }
+  .month-stats,
+  .month-day {
+    display: grid;
+    align-items: center;
+    gap: 10px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .month-stats {
+    background: rgba(139, 94, 229, 0.09);
+    border-radius: 14px;
+    padding: 16px;
+  }
+  .month-stats b {
+    display: block;
+    font-size: clamp(14px, 1.45vw, 18px);
+  }
+  .month-day {
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    background: none;
+    width: 100%;
+    padding: 13px 6px;
+    text-align: left;
+    border: none;
+    border-top: 1px solid var(--bc-line, #dedced);
+    grid-template-columns: 0.7fr 1fr 1fr 1fr;
+  }
+  .month-day:hover,
+  .month-day:focus-visible {
+    background: rgba(139, 94, 229, 0.08);
+  }
+  .month-day span:last-child {
+    text-align: right;
+  }
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+    padding: 14px 0;
+  }
+  .month-drill {
+    overflow-wrap: anywhere;
+    header,
+    article > div {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 9px 0;
+    }
+    header {
+      font-size: 16px;
+    }
+    b {
+      white-space: nowrap;
+    }
+    article,
+    details {
+      border-top: 1px solid var(--bc-line, #dedced);
+      padding: 8px 0;
+    }
+    article > strong {
+      color: var(--bc-accent, #8753d6);
+    }
+  }
+  @media (max-width: 600px) {
+    .month-stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      padding: 12px;
+    }
+    .month-day {
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 12px 0;
+    }
+    .month-day span:last-child {
+      grid-area: 1 / 2;
+    }
+    .month-day span:nth-child(3) {
+      text-align: right;
+    }
+    .month-day span:nth-child(2),
+    .month-day span:nth-child(3) {
+      font-size: 13px;
+    }
+    .month-day small {
+      display: inline;
+      margin: 0 4px;
+    }
+    .month-drill header {
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+  }
+}

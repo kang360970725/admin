@@ -4078,8 +4078,8 @@ export function getStoreDashboard(date: string) {
     });
 }
 
-export const financePost = <T = unknown>(path: 'operations' | 'expenses/list' | 'expenses/create' | 'expenses/void' | 'operations/daily' | 'stored-value/list' | 'stored-value/follow' | 'stored-value/refund' | 'sqb/hourly-audit' | 'sqb/list' | 'sqb/pool' | 'sqb/pool-group-preview' | 'sqb/pool-group-confirm' | 'sqb/pool-preview' | 'sqb/pool-confirm' | 'sqb/pool-undo' | 'sqb/review' | 'sqb/import' | 'sqb/sync' | 'sqb/backlog' | 'sqb/follow' | 'sqb/analysis' | 'sqb/confirm-group' | 'sqb/duplicate-options' | 'sqb/void-duplicate' | 'sqb/balance-options' | 'sqb/balance', data: object) =>
-    request<T>(`${API_BASE}/finance/${path}`, { method: 'POST', data, ...(path === 'sqb/sync' ? { timeout: 195000 } : {}) });
+export const financePost = <T = unknown>(path: 'operations' | 'expenses/list' | 'expenses/create' | 'expenses/void' | 'operations/daily' | 'stored-value/list' | 'stored-value/follow' | 'stored-value/refund' | 'sqb/hourly-audit' | 'sqb/list' | 'sqb/pool' | 'sqb/pool-group-preview' | 'sqb/pool-group-confirm' | 'sqb/pool-preview' | 'sqb/pool-confirm' | 'sqb/pool-undo' | 'sqb/review' | 'sqb/import' | 'sqb/month-preview' | 'sqb/sync' | 'sqb/backlog' | 'sqb/follow' | 'sqb/analysis' | 'sqb/confirm-group' | 'sqb/duplicate-options' | 'sqb/void-duplicate' | 'sqb/balance-options' | 'sqb/balance', data: object) =>
+    request<T>(`${API_BASE}/finance/${path}`, { method: 'POST', data, ...(path === 'sqb/month-preview' ? { timeout: 300000 } : path === 'sqb/sync' ? { timeout: 195000 } : {}) });
 
 export type ClubPeriod = 'day' | 'week' | 'month';
 export type ClubRank = { name: string; count: number };
