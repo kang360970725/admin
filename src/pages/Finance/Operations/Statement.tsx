@@ -22,7 +22,7 @@ import {
 } from "antd";
 import dayjs from "dayjs";
 import { useEffect, useRef, useState } from "react";
-import Analysis from "./Analysis";
+import Analysis, { type DailyCheck } from "./Analysis";
 import { Difference, PreviousUnpaid, type Previous } from "./Difference";
 import FollowUp from "./FollowUp";
 import MonthPreview from "./MonthPreview";
@@ -93,6 +93,7 @@ export type Row = {
   evidence?: "reference" | "amountTime";
 };
 type Totals = {
+  check?: DailyCheck;
   day?: string;
   previous?: Previous;
   context?: {
@@ -787,6 +788,7 @@ export default function Statement() {
             setHistoryTarget({ day: date, serial });
           }}
           follow={(key, cardId, peerId) => follow({ key, cardId, peerId })}
+          check={data.check}
           cash={data.gross - data.refund}
           system={system}
           duplicateAdjustment={all.reduce(

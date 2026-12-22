@@ -82,7 +82,16 @@ type Result = {
   cards: Card[];
   plan: string[];
 };
+export type DailyCheck = {
+  status: "balanced" | "pending" | "difference" | "incomplete";
+  systemGross: number;
+  systemRefund: number;
+  grossGap: number;
+  refundGap: number;
+  netGap: number;
+};
 type Props = {
+  check?: DailyCheck;
   day: string;
   manage: boolean;
   cash: number;
@@ -803,8 +812,13 @@ export default function Analysis(props: Props) {
   const remaining = data.negative + data.positive;
   const complete = possible.reduce((a, c) => a + c.difference, 0) === remaining;
   const disputed = data.cards.filter((c) => c.kind === "contested").length;
+  const check = props.check;
   const sentence =
-    remaining < 0
+    check?.status === "incomplete"
+      ? "账单完整性待确认"
+      : check?.status === "difference" && !remaining
+      ? "收款或退款有差额，待核实"
+      : remaining < 0
       ? adjusted
         ? "收钱吧少于系统记录"
         : "收钱吧到账少于系统记录"
@@ -812,8 +826,12 @@ export default function Analysis(props: Props) {
       ? adjusted
         ? "收钱吧多于系统记录"
         : "收钱吧到账多于系统记录"
-      : data.cards.length || (props.pool && !props.pool.clear)
+      : check?.status === "pending" ||
+        data.cards.length ||
+        (props.pool && !props.pool.clear)
       ? "净差为零，仍有记录待核实"
+      : check?.status === "balanced"
+      ? "收款与退款已平账"
       : "当日金额一致";
   return (
     <>
@@ -845,18 +863,67 @@ export default function Analysis(props: Props) {
             </Button>
           </div>
         </header>
+        {check && (
+          <table className="sqba-daily" aria-label="当日收款与退款核对">
+            <thead>
+              <tr>
+                <th scope="col">当日</th>
+                <th scope="col">收钱吧</th>
+                <th scope="col">系统</th>
+                <th scope="col">差额</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">收款</th>
+                <td>¥{money(check.systemGross + check.grossGap)}</td>
+                <td>¥{money(check.systemGross)}</td>
+                <td>
+                  <Difference value={check.grossGap} />
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">退款</th>
+                <td>¥{money(check.systemRefund + check.refundGap)}</td>
+                <td>¥{money(check.systemRefund)}</td>
+                <td>
+                  <Difference value={check.refundGap} />
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">净收</th>
+                <td>¥{money(props.cash)}</td>
+                <td>¥{money(props.system)}</td>
+                <td>
+                  <Difference value={check.netGap} />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        )}
         <div className="sqba-equation">
-          <span>
-            收钱吧实际净收 <b>¥{money(props.cash)}</b>
-          </span>
-          <span>
-            系统记录净收 <b>¥{money(props.system)}</b>
-          </span>
-          {adjusted && (
+          {!check && (
             <>
               <span>
-                原始差额 <Difference value={raw} />
+                收钱吧实际净收 <b>¥{money(props.cash)}</b>
               </span>
+              <span>
+                系统记录净收 <b>¥{money(props.system)}</b>
+              </span>
+            </>
+          )}
+          {check && (
+            <small>
+              差额按收钱吧减系统计算。退款为正差表示实际多退，净收为扣除手续费前的金额。
+            </small>
+          )}
+          {adjusted && (
+            <>
+              {!check && (
+                <span>
+                  原始差额 <Difference value={raw} />
+                </span>
+              )}
               {!!props.explained && (
                 <span>
                   跨日核验调整 <Difference value={-props.explained} />
