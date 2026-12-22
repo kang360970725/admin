@@ -1,3 +1,4 @@
+import type { DailyCheck } from "./DailyTotals";
 import { financePost } from "@/services/api";
 import { SearchOutlined } from "@ant-design/icons";
 import {
@@ -27,6 +28,7 @@ const names = {
   overpay: "疑似多付",
   different: "跨客户或身份待核",
   split: "分笔付款",
+  partial: "部分退款待确认",
   short: "疑似部分收款",
   duplicate: "重复收款预警",
   later: "跨日补款",
@@ -81,14 +83,6 @@ type Result = {
   positive: number;
   cards: Card[];
   plan: string[];
-};
-export type DailyCheck = {
-  status: "balanced" | "pending" | "difference" | "incomplete";
-  systemGross: number;
-  systemRefund: number;
-  grossGap: number;
-  refundGap: number;
-  netGap: number;
 };
 type Props = {
   check?: DailyCheck;
@@ -731,6 +725,8 @@ function lead(c: Card) {
       );
     case "duplicate":
       return "两条 " + cash(expected) + " 的收款记录，是否收了两次？";
+    case "partial":
+      return "部分退款待确认，是否只收了 " + cash(paid) + "？";
     case "short":
       return "系统记了 " + cash(expected) + "，相近时间只收到 " + cash(paid);
     case "overpay":
@@ -863,44 +859,6 @@ export default function Analysis(props: Props) {
             </Button>
           </div>
         </header>
-        {check && (
-          <table className="sqba-daily" aria-label="当日收款与退款核对">
-            <thead>
-              <tr>
-                <th scope="col">当日</th>
-                <th scope="col">收钱吧</th>
-                <th scope="col">系统</th>
-                <th scope="col">差额</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">收款</th>
-                <td>¥{money(check.systemGross + check.grossGap)}</td>
-                <td>¥{money(check.systemGross)}</td>
-                <td>
-                  <Difference value={check.grossGap} />
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">退款</th>
-                <td>¥{money(check.systemRefund + check.refundGap)}</td>
-                <td>¥{money(check.systemRefund)}</td>
-                <td>
-                  <Difference value={check.refundGap} />
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">净收</th>
-                <td>¥{money(props.cash)}</td>
-                <td>¥{money(props.system)}</td>
-                <td>
-                  <Difference value={check.netGap} />
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        )}
         <div className="sqba-equation">
           {!check && (
             <>

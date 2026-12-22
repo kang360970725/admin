@@ -349,3 +349,34 @@
     th, td { padding: 7px 1px; }
   }
 }
+
+.sqb-book .sqba-totals {
+  margin: 12px 0;
+  padding: 16px 18px;
+  background: var(--bc-surface, #fff);
+  border: 1px solid var(--bc-line, #e5e1ef);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  header span, small {
+    color: var(--bc-muted, #68677d);
+    font-size: 12px;
+  }
+  small { display: block; margin-top: 8px; }
+  p { margin: 8px 0; }
+  .sqba-trial {
+    padding: 12px;
+    margin-top: 12px;
+    background: rgba(130, 85, 225, 0.09);
+    border-radius: 10px;
+    line-height: 1.65;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 540px) { padding: 12px 8px; }
+}

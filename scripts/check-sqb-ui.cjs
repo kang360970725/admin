@@ -429,6 +429,7 @@ async function single(day) {
   );
   assert.deepEqual(duplicateKeys, [], 'duplicate React keys');
   assert.equal(all('.sqba-lead').length, 1);
+  assert.equal(all('.sqba-daily').length, day >= '2026-12-20' ? 1 : 0);
 }
 async function dialog(title) {
   return wait(
@@ -775,7 +776,25 @@ async function checkBalance() {
   assert.equal(calls.filter(x=>x.path==='sqb/balance').length,2);
   assert.equal(balanceState,'balance_credit');
 }
+function checkDailyTotals() {
+  const { default: DailyTotals, dailyTotals } = require('../src/pages/Finance/Operations/DailyTotals.tsx');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const data = dailyTotals({ gross: 1511900, refund: 69600, rows: [
+    { receipt: { cents: 1374100 } }, { receipt: { cents: 92200 } }, { receipt: { cents: 14500 } },
+  ] });
+  assert.deepEqual(data, {status:'incomplete',systemGross:1480800,systemRefund:0,grossGap:31100,refundGap:69600,netGap:-38500});
+  const render = (props) => renderToStaticMarkup(React.createElement(DailyTotals,props));
+  const html = render({check:data, fallback:true});
+  assert(html.includes('服务端未返回') && html.includes('14,423.00') && html.includes('-¥385.00'));
+  const check = {status:'difference',systemGross:1731900,systemRefund:0,grossGap:-6400,refundGap:0,netGap:-6400,
+    partialTrial:{systemGross:1725500,systemNet:1725500,netGap:0,partials:[{orderId:1,serial:'TEST',original:12800,pending:6400,remaining:6400,seconds:82,ref:'123456789'}]}};
+  const trial = render({check, canOpen:false});
+  assert(trial.includes('17,255.00') && trial.includes('17,319.00') && trial.includes('456789') && trial.includes('82 秒'));
+  assert(!trial.includes('123456789') && !trial.includes('/orders/'));
+  assert(render({check, canOpen:true}).includes('/orders/1'));
+}
 async function main() {
+  checkDailyTotals();
   root.render(
     React.createElement(
       antd.ConfigProvider,

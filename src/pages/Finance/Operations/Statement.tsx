@@ -22,7 +22,8 @@ import {
 } from "antd";
 import dayjs from "dayjs";
 import { useEffect, useRef, useState } from "react";
-import Analysis, { type DailyCheck } from "./Analysis";
+import Analysis from "./Analysis";
+import DailyTotals, { dailyTotals, type DailyCheck } from "./DailyTotals";
 import { Difference, PreviousUnpaid, type Previous } from "./Difference";
 import FollowUp from "./FollowUp";
 import MonthPreview from "./MonthPreview";
@@ -94,6 +95,7 @@ export type Row = {
 };
 type Totals = {
   check?: DailyCheck;
+  syncSource?: { automatic: boolean; at: string };
   day?: string;
   previous?: Previous;
   context?: {
@@ -380,6 +382,10 @@ export default function Statement() {
       row.receipt?.id.startsWith("CREDIT:")
   );
   const system = all.reduce((a, r) => a + (r.receipt?.cents || 0), 0);
+
+  const check = data?.count && day >= "2026-12-20"
+    ? data.check ?? dailyTotals(data)
+    : undefined;
 
   const exchangeAdjustment = all.reduce(
     (sum, r) => sum + (r.exchangeAdjustment || 0),
@@ -763,9 +769,22 @@ export default function Statement() {
                 .slice(5, 16)
                 .replace("T", " ")}{" "}
               · 交易日 {data.syncAttempt.day} · {data.syncAttempt.message}
+              {data.syncAttempt.day === day && data.syncSource && (
+                <div>
+                  当日账单已由{data.syncSource.automatic ? "自动任务" : "人工操作"}保存并通过完整性校验，无需重复采集。
+                </div>
+              )}
             </div>
           )}
         </details>
+      )}
+      {data && check && (
+        <DailyTotals
+          check={check}
+          source={data.syncSource}
+          fallback={!data.check}
+          canOpen={canViewOrderDetail}
+        />
       )}
       {manage && !!data?.count && (
         <MergePayment
@@ -788,7 +807,7 @@ export default function Statement() {
             setHistoryTarget({ day: date, serial });
           }}
           follow={(key, cardId, peerId) => follow({ key, cardId, peerId })}
-          check={data.check}
+          check={check}
           cash={data.gross - data.refund}
           system={system}
           duplicateAdjustment={all.reduce(
