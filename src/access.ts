@@ -24,6 +24,7 @@ export default function access(initialState: { currentUser?: any } | undefined) 
   );
   const has = (key: string) => permissions.includes(key);
   const canViewStoreDashboard = userType === 'SUPER_ADMIN' || ['SUPER_ADMIN', 'STORE_MANAGER', '店长'].includes(roleName);
+  const canResolveComplaint = canViewStoreDashboard || has('orders:complaints:resolve:button');
   const canViewMemberUsers = isSuperAdmin || has('users:member:page');
   const canViewStaffUsers = isSuperAdmin || has('users:staff:page');
   const canViewStaffRentalRisk = isSuperAdmin || has('users:staff-rental-risk:page');
@@ -140,7 +141,7 @@ export default function access(initialState: { currentUser?: any } | undefined) 
     // 订单/结算
     canViewClub: canViewStoreDashboard || has('performance:club:view'),
     canViewStoreDashboard,
-    canViewOrderManagement: canViewStoreDashboard || has('orders:list:page') || has('service:feedback:page') || has('orders:complaints:page') || canManageOrderArchiveInstructions,
+    canViewOrderManagement: canResolveComplaint || has('orders:list:page') || has('service:feedback:page') || has('orders:complaints:page') || canManageOrderArchiveInstructions,
     canViewLiveTournament: isSuperAdmin || has('live-tournament:view') || has('live-tournament:operate') ||
       has('live-tournament:score-entry:button') || has('live-tournament:score-publish:button') ||
       has('live-tournament:ticket-settle:button'),
@@ -152,7 +153,10 @@ export default function access(initialState: { currentUser?: any } | undefined) 
     canManageOrderArchiveInstructions,
     canViewOrderDetail: has('orders:detail:page'),
     canViewOrderReviews: has('orders:list:page'),
-    canViewOrderComplaints: has('orders:complaints:page') || has('orders:list:page'),
+    canResolveComplaint,
+    canRefundComplaint: isSuperAdmin || has('orders:detail:refund:button'),
+    canSubmitComplaint: isSuperAdmin || has('orders:list:page') || has('orders:complaints:resolve:button'),
+    canViewOrderComplaints: canResolveComplaint || has('orders:complaints:page') || has('orders:list:page'),
     canViewFeedback: has('service:feedback:page') || has('orders:complaints:page') || has('orders:list:page'),
     canViewRenewalLeaderboard: has('orders:list:page'),
     canViewSettlementExperience: has('settlements:experience:page'),

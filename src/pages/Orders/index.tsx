@@ -1,3 +1,4 @@
+import ComplaintEntry from './components/ComplaintEntry';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {useModel, useNavigate} from '@umijs/max';
 import {Button, Card, Drawer, Checkbox, Col, Collapse, DatePicker, Form, Input, InputNumber, List, message, Modal, Pagination, Row, Select, Space, Tag, Tooltip, Typography} from 'antd';
@@ -401,13 +402,14 @@ const OrdersPage: React.FC = () => {
                                 : row?.liveTournament ? <Tag color="blue">服务者待转盘抽取</Tag> : <Tag>未派单</Tag>}
                         </Space>
 
-                        <Space style={{ width: '100%', justifyContent: 'flex-end' }} onClick={(e) => e.stopPropagation()}>
+                        <Space wrap style={{ width: '100%', justifyContent: 'flex-end' }} onClick={(e) => e.stopPropagation()}>
+                            <ComplaintEntry order={row} onSubmitted={() => void loadMobileOrders(mobilePage, mobileFilters)} />
                             {canQuickMarkPaid ? (
                                 <Button size="small" type="primary" onClick={() => openMarkPaidModal(row)}>
                                     确认收款
                                 </Button>
                             ) : null}
-                            {hasOrderPermission('orders:list:delete:button') && String(row?.status).toUpperCase() === 'REFUNDED' ? (
+                            {hasOrderPermission('orders:list:delete:button') && !row.complaint && String(row?.status).toUpperCase() === 'REFUNDED' ? (
                                 <Button size="small" danger onClick={() => confirmDeleteOrder(row)}>
                                     删除
                                 </Button>
@@ -615,12 +617,12 @@ const OrdersPage: React.FC = () => {
         {
             title: '操作',
             valueType: 'option',
-            width: 160,
+            width: 212,
             fixed: 'right',
             align: 'center',
             render: (_: any, row: any) => {
                 const canDelete = hasOrderPermission('orders:list:delete:button')
-                    && String(row?.status).toUpperCase() === 'REFUNDED';
+                    && !row.complaint && String(row?.status).toUpperCase() === 'REFUNDED';
                 return (
                     <Space size={6} wrap={false}>
                     <Button
@@ -630,6 +632,7 @@ const OrdersPage: React.FC = () => {
                     >
                         详情
                     </Button>
+                    <ComplaintEntry order={row} onSubmitted={() => actionRef.current?.reload()} />
                     {canDelete ? (
                         <Button
                             size="small"

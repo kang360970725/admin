@@ -3452,7 +3452,19 @@ export interface ComplaintWorkOrder {
     id: number;
     ticketNo: string;
     orderId: number;
-    userId: number;
+    userId: number | null;
+    createdBy?: number | null;
+    resolution?: 'RECTIFY' | 'PENALTY' | null;
+    cashbackMode?: 'NONE' | 'PERCENT' | 'FIXED';
+    cashbackValue?: number | string | null;
+    cashbackPerTicket?: number | string | null;
+    decisions?: Array<{
+        staffId: number;
+        staffName: string;
+        penaltyTicket?: {ticketNo: string; status: string; finalAmount: string | number} | null;
+        walletTxId?: number | null;
+        creditedAt?: string | null;
+    }>;
     status: string;
     reason: string;
     description?: string | null;
@@ -3477,6 +3489,9 @@ export interface ComplaintWorkOrder {
         amount: number;
         status: string;
         createdAt?: string;
+        customerUserId?: number | null;
+        memberCode?: string | null;
+        staff?: Array<{id: number; name?: string}>;
         customerName?: string;
         customerPhone?: string;
         paymentChannel?: string;
@@ -3485,7 +3500,24 @@ export interface ComplaintWorkOrder {
     } | null;
 }
 
-export async function getComplaintWorkOrders(params?: { page?: number; limit?: number; status?: string; keyword?: string }) {
+export function submitOrderComplaint(orderId: number, data: {reason: string; description?: string}) {
+    return request<ComplaintWorkOrder>(`${API_BASE}/orders/${orderId}/complaints`, { method: 'POST', data });
+}
+
+export function searchComplaintMembers(tail: string) {
+    return request<Array<{id: number; name?: string; memberCode?: string; phoneTail: string}>>(
+        `${API_BASE}/orders/complaints/members`, {method: 'GET', params: {tail}},
+    );
+}
+
+export function resolveOrderComplaint(id: number, data: {
+    action: 'RECTIFY' | 'PENALTY'; staffIds: number[]; reviewRemark: string; penaltyAmount?: number;
+    cashbackMode?: 'NONE' | 'PERCENT' | 'FIXED'; cashbackValue?: number; memberId?: number;
+}) {
+    return request<{id: number; status: string}>(`${API_BASE}/orders/complaints/${id}/resolve`, {method: 'POST', data});
+}
+
+export async function getComplaintWorkOrders(params?: { orderId?: number; page?: number; limit?: number; status?: string; keyword?: string }) {
     return request<{ data: ComplaintWorkOrder[]; total: number; page: number; limit: number; totalPages: number }>(`${API_BASE}/orders/complaints`, {
         method: 'GET',
         params,

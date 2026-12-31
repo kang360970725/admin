@@ -1,3 +1,4 @@
+import ComplaintEntry, { memberLabel } from './components/ComplaintEntry';
 // src/pages/Orders/Detail.tsx
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {PageContainer} from '@ant-design/pro-components';
@@ -2627,6 +2628,8 @@ const OrderDetailPage: React.FC = () => {
                     <Typography.Text type="secondary" style={{fontSize: 13}}>
                         客户游戏ID：{displayCustomerGameId()}
                     </Typography.Text>
+                    <Typography.Text style={{fontSize: 13}}>关联会员：{memberLabel(order)}</Typography.Text>
+                    <ComplaintEntry order={order} onSubmitted={() => void loadDetail()} />
                     {order?.isPaid === false && order?.unpaidResponsibleUserId ? (
                         <Typography.Text type="danger" style={{fontSize: 13}}>
                             未收款责任客服：{order?.dispatcher?.name || `#${order.unpaidResponsibleUserId}`}；首次未付款派单时间：
@@ -3395,13 +3398,10 @@ const OrderDetailPage: React.FC = () => {
                         </Space>
                     </Descriptions.Item>
                     <Descriptions.Item label="客户准确游戏ID">{displayCustomerGameId()}</Descriptions.Item>
-                    <Descriptions.Item label="客户联系方式">
-                        {order?.orderSource === 'MINIAPP_SELF_SERVICE' && order?.status === 'WAIT_ASSIGN'
-                            ? (order?.customerUser
-                                ? `${order?.customerUser?.name || '-'}（${maskPhone(order?.customerUser?.phone)}）`
-                                : '-')
-                            : '-'}
-                    </Descriptions.Item>
+                    <Descriptions.Item label="关联会员">{memberLabel(order)}</Descriptions.Item>
+                    {access.canViewOrderComplaints && <Descriptions.Item label="订单客诉">
+                        <ComplaintEntry order={order} onSubmitted={() => void loadDetail()} />
+                    </Descriptions.Item>}
                     <Descriptions.Item label="派单客服">
                         {order?.orderSource === 'MINIAPP_SELF_SERVICE' &&
                         order?.status === 'WAIT_ASSIGN' &&

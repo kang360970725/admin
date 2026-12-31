@@ -16,6 +16,7 @@ import {
     Statistic,
     Table,
     Tag,
+    Typography,
     Watermark,
 } from 'antd';
 import {PageContainer} from '@ant-design/pro-components';
@@ -1333,8 +1334,14 @@ const WorkbenchPage: React.FC = () => {
                             size="small"
                             pagination={false}
                             dataSource={penaltyList}
+                            scroll={{x: 950}}
                             columns={[
-                                { title: '罚单号', dataIndex: 'ticketNo', width: 170 },
+                                { title: '罚单与事由', dataIndex: 'ticketNo', width: 240, render: (no: string, row: any) => (
+                                    <div style={{overflowWrap: 'anywhere'}}>
+                                        <div>{no}</div>
+                                        {row.reason && <Typography.Text type="secondary">{row.reason}</Typography.Text>}
+                                    </div>
+                                ) },
                                 { title: '状态', dataIndex: 'statusLabel', width: 120 },
                                 { title: '申诉状态', dataIndex: 'appealStatusLabel', width: 120 },
                                 { title: '金额', dataIndex: 'finalAmount', width: 90 },

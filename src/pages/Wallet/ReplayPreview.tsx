@@ -60,6 +60,7 @@ const BIZ_LABELS: Record<string, string> = {
   SETTLEMENT_RECALC: '结算重算',
   MEMBER_RECHARGE: '会员充值',
   MEMBER_RECHARGE_BONUS: '会员充值赠送',
+  COMPLAINT_CASHBACK: '客诉返现',
   MEMBER_ORDER_CONSUME: '会员订单消费',
   MEMBER_RECHARGE_REFUND: '会员充值退款',
   STAFF_EXIT_RELEASE: '退店解冻转可用',

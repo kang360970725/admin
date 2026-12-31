@@ -69,6 +69,7 @@ export default function WalletTransactions() {
         EQUIPMENT_RENTAL_FEE: 'red',
         MEMBER_RECHARGE: 'green',
         MEMBER_RECHARGE_BONUS: 'cyan',
+        COMPLAINT_CASHBACK: 'cyan',
         MEMBER_ORDER_CONSUME: 'red',
         MEMBER_RECHARGE_REFUND: 'volcano',
         STAFF_EXIT_RELEASE: 'blue',
