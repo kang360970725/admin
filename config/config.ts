@@ -92,6 +92,7 @@ export default defineConfig({
     // Auth / Public
     // ===========
     { path: '/menu', component: '@/pages/PublicMenuGallery', layout: false },
+    { path: '/menu/rights', component: '@/pages/MenuCenter/Rights', layout: false },
     { path: '/menu/:id', component: '@/pages/PublicMenu/Detail', layout: false },
     { path: '/chest-event', component: '@/pages/PublicChest/index', layout: false },
     { path: '/login', component: '@/pages/Login', layout: false },
@@ -185,6 +186,8 @@ export default defineConfig({
       routes: [
         { path: '/goods', redirect: '/goods/list' },
         { path: '/goods/list', name: '商品列表', component: '@/pages/System/GameProjectManagement', access: 'canViewGameProjectManagement' },
+        { path: '/goods/rights', name: '老板权益管理', component: '@/pages/MenuCenter/Admin', access: 'canManageMenuRights' },
+        { path: '/goods/sharing', name: '菜单与分享配置', component: '@/pages/MenuCenter/Admin', access: 'canManageMenuSharing' },
         { path: '/goods/categories', name: '分类管理', component: '@/pages/System/GoodsCategoryManagement', access: 'canViewGameProjectManagement' },
         { path: '/goods/tags', name: '标签管理', component: '@/pages/System/GoodsTagManagement', access: 'canViewGameProjectManagement' },
       ],

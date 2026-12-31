@@ -14,7 +14,7 @@
     "build:dev": "UMI_ENV=development max build",
     "build:test": "UMI_ENV=test max build",
     "build:pre": "UMI_ENV=pre max build",
-    "build:prod": "UMI_ENV=production max build"
+    "build:prod": "UMI_ENV=production max build && node scripts/build-menu-shell.mjs"
   },
   "dependencies": {
     "@ant-design/charts": "^2.6.7",

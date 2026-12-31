@@ -67,6 +67,8 @@ export default function access(initialState: { currentUser?: any } | undefined) 
     // 系统管理
     canViewRoleManagement: has('system:role:page'),
     canViewPermissionManagement: has('system:permission:page'),
+    canManageMenuSharing: isSuperAdmin || has('system:game-project:page'),
+    canManageMenuRights: isSuperAdmin || has('miniapp:protocols:page') || hasLegacySystemAdmin,
     canViewGameProjectManagement: has('system:game-project:page'),
     canViewSystemConfigs: has('system:configs:page') || hasLegacySystemAdmin,
     canViewMiniappHomeConfig: has('miniapp:home:page') || hasLegacySystemAdmin,

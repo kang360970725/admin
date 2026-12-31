@@ -1,3 +1,4 @@
+import { ShareButton } from '@/pages/MenuCenter/Share';
 import React, { useEffect, useMemo, useState } from 'react';
 import { PageContainer } from '@ant-design/pro-components';
 import { RecordTable as Table } from '@/components/RecordTable';
@@ -419,9 +420,10 @@ const GameProjectManagement: React.FC = () => {
     {
       title: '操作',
       key: 'action',
-      width: 220,
+      width: 268,
       render: (_: any, record: any) => (
         <Space>
+          {record.status === 'ACTIVE' && record.showInMenuList !== false && <ShareButton page={String(record.id)} type="link"/>}
           <Button type="link" size="small" onClick={() => handleEdit(record)}>
             编辑
           </Button>

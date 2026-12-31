@@ -1,3 +1,5 @@
+import { ShareButton, useCard } from '../MenuCenter/Share';
+import { billingLabel, money } from '../MenuCenter/api';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Carousel, Drawer, Empty, Modal, Skeleton, Tag, Typography, message } from 'antd';
 import { CloseOutlined } from '@ant-design/icons';
@@ -17,7 +19,22 @@ import './index.less';
 
 const { Title, Paragraph } = Typography;
 const PAGE_SIZE = 8;
-const PLACEHOLDER_IMAGE = '/menu-placeholder.png';
+const PLACEHOLDER_IMAGE = '/menu-assets/menu.png';
+
+type GalleryFilters = {
+  selectedCategory: string;
+  sortMode: 'default' | 'new' | 'price-asc' | 'price-desc';
+  priceRange: 'all' | '0-50' | '50-100' | '100+';
+  y: number;
+  page: number;
+};
+function restoreMenu(): Partial<GalleryFilters> {
+  try {
+    const state = JSON.parse(sessionStorage.getItem('mc-gallery') || 'null');
+    if (state && Date.now() - state.time < 1800000 && document.referrer.startsWith(location.origin + '/menu/')) return state;
+  } catch { /* Storage is optional inside some webviews. */ }
+  return {};
+}
 
 type PhotoSwipeImageItem = {
   src: string;
@@ -122,15 +139,22 @@ export default function PublicMenuGalleryPage() {
     const params = new URLSearchParams(window.location.search || '');
     return ['1', 'true', 'yes', 'on'].includes(String(params.get('wechatReview') || '').toLowerCase());
   }, []);
+  const menuShare = useCard('menu',true);
+  const rights = useCard('rights');
   const [items, setItems] = useState<PublicMenuItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [saved] = useState(restoreMenu);
+  const restoring = useRef(!!saved.y);
+  const remember = () => {
+    try { sessionStorage.setItem('mc-gallery', JSON.stringify({selectedCategory,sortMode,priceRange,page,y:window.scrollY,time:Date.now()})); } catch {}
+  };
+  const [selectedCategory, setSelectedCategory] = useState<string>(saved.selectedCategory || 'ALL');
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
-  const [sortMode, setSortMode] = useState<'default' | 'new' | 'price-asc' | 'price-desc'>('default');
-  const [priceRange, setPriceRange] = useState<'all' | '0-50' | '50-100' | '100+'>('all');
+  const [sortMode, setSortMode] = useState<'default' | 'new' | 'price-asc' | 'price-desc'>(saved.sortMode || 'default');
+  const [priceRange, setPriceRange] = useState<'all' | '0-50' | '50-100' | '100+'>(saved.priceRange || 'all');
   const [bannerLoading, setBannerLoading] = useState(true);
   const [bannerLoadFailed, setBannerLoadFailed] = useState(false);
   const [bannerProtocols, setBannerProtocols] = useState<MiniappProtocolItem[]>([]);
@@ -169,7 +193,13 @@ export default function PublicMenuGalleryPage() {
     try {
       const res: any = await listPublicMiniappProtocolsByCategory('C 端客户权益');
       const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
-      setBannerProtocols(list as MiniappProtocolItem[]);
+      // The existing mini-app protocol still serves the old image in other clients.
+      setBannerProtocols(list.filter((p: MiniappProtocolItem) => {
+        const title = normalizeText(p.title).replace(/\s+/g, '');
+        if (p.key === 'platform_user_service_agreement' && title === '会员权益') return false;
+        return !/老板权益|客户权益须知|蓝猫爽打须知|老板须知/.test(title)
+          && !/^(boss_rights|customer_rights|boss_benefits)$/.test(p.key);
+      }));
     } catch {
       setBannerProtocols([]);
       setBannerLoadFailed(true);
@@ -242,8 +272,12 @@ export default function PublicMenuGalleryPage() {
     }
     setPreviewKind('protocol');
     setPreviewItem(item as any);
-    openConsultModal(normalizeText((item as any)?.title) || '协议详情');
-  }, [openConsultModal, openPhotoSwipe]);
+    Modal.info({
+      title: item.title || '协议详情',
+      content: <div style={{ maxHeight: '55vh', overflow: 'auto' }}>{stripHtml(item.content)}</div>,
+      okText: '关闭',
+    });
+  }, [openPhotoSwipe]);
 
   useEffect(() => {
     return () => {
@@ -297,10 +331,6 @@ export default function PublicMenuGalleryPage() {
   }, [selectedCategory]);
 
   useEffect(() => {
-    document.title = '蓝猫爽打-服务列表';
-  }, []);
-
-  useEffect(() => {
     (async () => {
       try {
         const config = await getPublicMiniappCustomerServiceConfig();
@@ -318,11 +348,24 @@ export default function PublicMenuGalleryPage() {
 
   useEffect(() => {
     void loadBannerProtocols();
+  }, [loadBannerProtocols]);
+
+  useEffect(() => {
     setItems([]);
     setPage(1);
     setHasMore(false);
     void loadPage(1, true);
-  }, [loadBannerProtocols, loadPage, selectedCategory]);
+  }, [loadPage]);
+
+  useEffect(() => {
+    if (!restoring.current || loading || loadingMore) return;
+    if (hasMore && page < (saved.page || 1)) {
+      void loadPage(page + 1, false);
+      return;
+    }
+    restoring.current = false;
+    requestAnimationFrame(() => window.scrollTo(0, saved.y || 0));
+  }, [saved, loading, loadingMore, hasMore, page, loadPage]);
 
   const categoryGroups = useMemo(
     () => [{ key: 'ALL', label: '全部' }, ...filters.categoryOptions],
@@ -370,20 +413,11 @@ export default function PublicMenuGalleryPage() {
   // 仅保留 ?wechatReview=1 作为人工预览审核说明页的入口。
   const isWechatReviewMode = forceWechatReviewMode;
 
-  const bannerItem = useMemo(() => {
-    return bannerProtocols
-      .map((banner) => ({
-        id: Number(banner.id || 0),
-        title: normalizeText(banner.title) || '必看说明',
-        coverImage: normalizeText(banner.coverImage) || PLACEHOLDER_IMAGE,
-        content: normalizeText(banner.content),
-        targetValue: String(banner.key || banner.id || '').trim(),
-      }))
-      .filter((banner) => banner.id > 0 && banner.coverImage);
-  }, [bannerProtocols]);
+  const bannerItem = bannerProtocols.filter((item) => normalizeText(item.coverImage));
+  const textProtocols = bannerProtocols.filter((item) => !normalizeText(item.coverImage) && item.content);
 
   useEffect(() => {
-    if (!hasMore || loadingMore) return undefined;
+    if (!hasMore || loadingMore || restoring.current) return undefined;
     const target = loadMoreRef.current;
     if (!target) return undefined;
 
@@ -478,21 +512,16 @@ export default function PublicMenuGalleryPage() {
       <div className="gallery-shell">
         <div className="gallery-body">
           <main className="gallery-main">
-            <section className="gallery-hero">
-              <div>
-                <div className="gallery-hero-eyebrow">BlueCat Service Menu</div>
-                <Title level={3} className="gallery-hero-title">蓝猫服务菜单</Title>
-                <Paragraph className="gallery-hero-desc">
-                  浏览服务项目、价格与下单须知，按分类快速筛选，点击卡片可查看详情。
-                </Paragraph>
-              </div>
-              <div className="gallery-hero-tags">
-                <Tag color="blue">价格透明</Tag>
-                <Tag color="green">服务者撮合</Tag>
-                <Tag color="gold">下单前先看须知</Tag>
-              </div>
-            </section>
-
+            <div className="mc-menu-header">
+              <h1>{menuShare.card?.title || '蓝猫爽打｜陪玩护航服务菜单'}</h1>
+              <ShareButton page="menu" live={menuShare} label="分享" type="link"/>
+            </div>
+            <a className="mc-banner" href="/menu/rights" onClick={remember}>
+              {rights.card?.banner?<img src={rights.card.banner} alt="" onError={e=>{e.currentTarget.style.display='none'}}/>:null}
+              <b>{rights.card?.heading || '老板权益须知'}</b>
+              <span>{rights.card?.description || '查看物资保障、炸单赔付与售后规则'}</span>
+              <em>查看完整权益 →</em>
+            </a>
             <div className="gallery-filter-sticky">
               <div className="gallery-filter-topline">
                 <div className="gallery-filter-scroll hide-scrollbar">
@@ -518,11 +547,7 @@ export default function PublicMenuGalleryPage() {
             </div>
 
             {bannerLoading && !bannerItem.length ? <div className="gallery-notice-banner-skeleton" /> : null}
-            {!bannerLoading && bannerLoadFailed ? (
-              <div className="gallery-notice-banner-empty">
-                <span>暂无下单须知展示</span>
-              </div>
-            ) : null}
+
 
             {!bannerLoadFailed && bannerItem.length ? (
               <div className="gallery-notice-banner">
@@ -535,23 +560,12 @@ export default function PublicMenuGalleryPage() {
                   swipe
                   className="gallery-notice-carousel"
                 >
-                  {bannerItem.map((banner: any, index: number) => (
+                  {bannerItem.map((banner, index) => (
                     <div key={`${banner.id}-${index}`}>
                       <button
                         type="button"
                         className="gallery-notice-banner-slide"
-                        onClick={() => openProtocolPreview({
-                          id: Number(banner.id),
-                          categoryId: Number((banner as any)?.categoryId || 0),
-                          category: (banner as any)?.category || null,
-                          key: String((banner as any)?.key || ''),
-                          title: banner.title || '必看说明',
-                          coverImage: banner.coverImage,
-                          content: banner.content || '',
-                          enabled: true,
-                          remark: undefined,
-                          sort: 0,
-                        } as MiniappProtocolItem)}
+                        onClick={() => openProtocolPreview(banner)}
                       >
                         <img
                           className="gallery-notice-banner-image"
@@ -560,7 +574,7 @@ export default function PublicMenuGalleryPage() {
                           loading="lazy"
                           onError={(event) => {
                             const target = event.currentTarget;
-                              if (target.src !== PLACEHOLDER_IMAGE) target.src = PLACEHOLDER_IMAGE;
+                              if (!target.src.endsWith(PLACEHOLDER_IMAGE)) target.src = PLACEHOLDER_IMAGE;
                             }}
                         />
                         <div className="gallery-notice-banner-overlay">
@@ -600,7 +614,6 @@ export default function PublicMenuGalleryPage() {
               <div className="gallery-grid">
                 <div className="gallery-grid-column">
                   {leftColumnItems.map((item) => {
-                    const price = Number(item.price || 0);
                     const description = normalizeText(item.description);
                     const hasDescription = Boolean(description);
                     const imageHeight = getItemHeight(item.id);
@@ -616,10 +629,10 @@ export default function PublicMenuGalleryPage() {
                             src={normalizeText(item.coverImage) || PLACEHOLDER_IMAGE}
                             alt={item.name}
                             loading="lazy"
-                            style={{ height: imageHeight }}
+                            style={{ height: item.coverImage ? imageHeight : undefined, aspectRatio: item.coverImage ? undefined : "1" }}
                             onError={(event) => {
                               const target = event.currentTarget;
-                              if (target.src !== PLACEHOLDER_IMAGE) target.src = PLACEHOLDER_IMAGE;
+                              if (!target.src.endsWith(PLACEHOLDER_IMAGE)) target.src = PLACEHOLDER_IMAGE;
                             }}
                           />
                           <div className="gallery-item-badge">
@@ -629,7 +642,7 @@ export default function PublicMenuGalleryPage() {
                         <div className="gallery-item-meta">
                           <div className="gallery-item-title-row">
                             <span className="gallery-item-name">{item.name || '未命名商品'}</span>
-                            <span className="gallery-item-price">¥{price.toFixed(0)}</span>
+                            <span className="gallery-item-price">{money(item)}</span>
                           </div>
                           {description ? <div className="gallery-item-desc">{description}</div> : null}
                         </div>
@@ -639,7 +652,6 @@ export default function PublicMenuGalleryPage() {
                 </div>
                 <div className="gallery-grid-column">
                   {rightColumnItems.map((item) => {
-                    const price = Number(item.price || 0);
                     const description = normalizeText(item.description);
                     const hasDescription = Boolean(description);
                     const imageHeight = getItemHeight(item.id);
@@ -655,10 +667,10 @@ export default function PublicMenuGalleryPage() {
                             src={normalizeText(item.coverImage) || PLACEHOLDER_IMAGE}
                             alt={item.name}
                             loading="lazy"
-                            style={{ height: imageHeight }}
+                            style={{ height: item.coverImage ? imageHeight : undefined, aspectRatio: item.coverImage ? undefined : "1" }}
                             onError={(event) => {
                               const target = event.currentTarget;
-                              if (target.src !== PLACEHOLDER_IMAGE) target.src = PLACEHOLDER_IMAGE;
+                              if (!target.src.endsWith(PLACEHOLDER_IMAGE)) target.src = PLACEHOLDER_IMAGE;
                             }}
                           />
                           <div className="gallery-item-badge">
@@ -668,7 +680,7 @@ export default function PublicMenuGalleryPage() {
                         <div className="gallery-item-meta">
                           <div className="gallery-item-title-row">
                             <span className="gallery-item-name">{item.name || '未命名商品'}</span>
-                            <span className="gallery-item-price">¥{price.toFixed(0)}</span>
+                            <span className="gallery-item-price">{money(item)}</span>
                           </div>
                           {description ? <div className="gallery-item-desc">{description}</div> : null}
                         </div>
@@ -686,6 +698,13 @@ export default function PublicMenuGalleryPage() {
               </div>
             ) : null}
 
+            {textProtocols.length > 0 && (
+              <div className="mc-protocols">
+                {textProtocols.map((item) => (
+                  <button type="button" key={item.id} onClick={() => openProtocolPreview(item)}>{item.title}</button>
+                ))}
+              </div>
+            )}
           </main>
         </div>
       </div>
@@ -806,15 +825,19 @@ export default function PublicMenuGalleryPage() {
                   )}
                 </Tag>
                 {normalizeText((previewItem as any)?.billingMode) ? (
-                  <Tag>{normalizeText((previewItem as any)?.billingMode)}</Tag>
+                  <Tag>{billingLabel(previewItem!.billingMode)}</Tag>
                 ) : null}
               </div>
             </div>
             <div className="gallery-product-detail-price">
-              ¥{Number((previewItem as any)?.price || 0).toFixed(0)}
+              {previewItem ? money(previewItem) : ''}
             </div>
           </div>
 
+          {previewKind==='product' && previewItem?.id && <div className="mc-product-links">
+            <a href="/menu/rights" onClick={remember}>查看老板权益</a>
+            <ShareButton page={String(previewItem.id)} label="分享商品" type="primary"/>
+          </div>}
           {productDetailLoading ? (
             <div className="gallery-product-detail-loading">
               <Skeleton active paragraph={{ rows: 4 }} />
@@ -841,7 +864,7 @@ export default function PublicMenuGalleryPage() {
                         loading="lazy"
                         onError={(event) => {
                           const target = event.currentTarget;
-                          if (target.src !== PLACEHOLDER_IMAGE) target.src = PLACEHOLDER_IMAGE;
+                          if (!target.src.endsWith(PLACEHOLDER_IMAGE)) target.src = PLACEHOLDER_IMAGE;
                         }}
                       />
                     </button>

@@ -47,7 +47,9 @@ COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 # 将静态产物和 Nginx 配置问题提前到镜像构建阶段暴露，避免部署后才表现为探针拒绝连接。
-RUN test -s /usr/share/nginx/html/index.html && nginx -t
+RUN test -s /usr/share/nginx/html/index.html && \
+    test -s /usr/share/nginx/html/menu-shell.html && \
+    test -s /etc/ssl/certs/ca-certificates.crt && nginx -t
 
 EXPOSE 80
 
